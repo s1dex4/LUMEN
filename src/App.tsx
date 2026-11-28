@@ -25,7 +25,7 @@ export default function App() {
   const [playbackError, setPlaybackError] = useState("");
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const audioRef = useRef<HTMLAudioElement | null>(null);\n  const playRequestRef = useRef(0);\n  const queueRef = useRef<Track[]>(demoTracks);\n  const currentRef = useRef(0);\n  const repeatRef = useRef(false);\n  const shuffleRef = useRef(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);\n  const searchInputRef = useRef<HTMLInputElement | null>(null);\n  const playRequestRef = useRef(0);\n  const queueRef = useRef<Track[]>(demoTracks);\n  const currentRef = useRef(0);\n  const repeatRef = useRef(false);\n  const shuffleRef = useRef(false);
   const [current, setCurrent] = useState(0);
   const [showNowPlaying, setShowNowPlaying] = useState(false);
   const [showQueue, setShowQueue] = useState(true);
@@ -196,6 +196,27 @@ export default function App() {
       setPlaying(false);
     }
   };
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const typing = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target?.isContentEditable;
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "f") {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+        return;
+      }
+      if (typing) return;
+      if (event.code === "Space") { event.preventDefault(); togglePlayback(); }
+      else if (event.key === "ArrowRight") { event.preventDefault(); playAdjacent(1); }
+      else if (event.key === "ArrowLeft") { event.preventDefault(); playAdjacent(-1); }
+      else if (event.key === "Escape") {
+        if (showConnect) setShowConnect(false);
+        else if (showNowPlaying) setShowNowPlaying(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showConnect, showNowPlaying, current, tracks, playing, playbackLoading, shuffle, repeat]);
   const formatTime = (seconds: number) => {
     if (!Number.isFinite(seconds)) return "0:00";
     return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
@@ -218,7 +239,7 @@ export default function App() {
     <aside className="sidebar">
       <div className="window-controls"><span>YOUR MUSIC SPACE</span></div>
       <button className="brand" onClick={() => setActive("Слушать")}><span className="brand-mark"><Apple size={19} fill="currentColor"/></span><span className="brand-name">LUMEN</span></button>
-      <label className="search-box"><Search size={15}/><input value={query} onChange={e => { setQuery(e.target.value); setEntity(null); setActive(e.target.value ? "Поиск" : "Слушать"); }} onFocus={() => { if (query) setActive("Поиск"); }} placeholder="Поиск музыки, артистов, альбомов"/><kbd>⌘ F</kbd></label>
+      <label className="search-box"><Search size={15}/><input ref={searchInputRef} value={query} onChange={e => { setQuery(e.target.value); setEntity(null); setActive(e.target.value ? "Поиск" : "Слушать"); }} onFocus={() => { if (query) setActive("Поиск"); }} placeholder="Поиск музыки, артистов, альбомов"/><kbd>⌘ F</kbd></label>
       <div className="side-label">APPLE MUSIC</div>
       <nav className="side-nav">{mainNav.map(item => <button key={item.label} className={active === item.label ? "active" : ""} onClick={() => { setEntity(null); setActive(item.label); }}><item.icon size={17}/><span>{item.label}</span></button>)}</nav>
       <div className="side-label library-label">МЕДИАТЕКА</div>
