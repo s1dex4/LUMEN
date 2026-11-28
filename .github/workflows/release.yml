@@ -28,3 +28,21 @@ jobs:
         run: npm run dist:publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload installer files to the existing 0.4.0 release
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem -Path release -File | Where-Object {
+            $_.Name -match '\.exe(\.blockmap)?$' -or $_.Name -eq 'latest.yml'
+          }
+          if (-not $files) {
+            throw "No installer or auto-update files were generated."
+          }
+          foreach ($file in $files) {
+            gh release upload 0.4.0 $file.FullName --repo $env:GITHUB_REPOSITORY --clobber
+            if ($LASTEXITCODE -ne 0) {
+              throw "Failed to upload $($file.Name) to release 0.4.0"
+            }
+          }
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
