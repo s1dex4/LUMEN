@@ -206,7 +206,7 @@ app.whenReady().then(() => {
       let rawTracks = [];
       if (kind === "playlist") rawTracks = (result.tracks || []).map(item => item.track || item).filter(Boolean);
       else if (kind === "album") rawTracks = (result.volumes || []).flat().map(item => item.track || item).filter(Boolean);
-      else rawTracks = result.tracks || [];
+      else rawTracks = (result.tracks || []).map(item => item.track || item).filter(Boolean);
       const tracks = rawTracks.map(normalizeYandexTrack);
       const coverUri = result.coverUri || result.ogImage || result.cover?.uri || "";
       const cover = coverUri ? (coverUri.startsWith("http") ? coverUri : `https://${coverUri}`).replace("%%", "600x600") : "";
