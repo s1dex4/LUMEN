@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Apple, Search, House, Compass, Library, ListMusic, Heart, Clock3, Settings, Play, Pause, SkipBack, SkipForward, Volume2, MoreHorizontal, Plus, ChevronRight, Radio, Sparkles, Disc3, Music2, X, ShieldCheck, Headphones, Sun, Moon, Shuffle, Repeat, Airplay, SlidersHorizontal } from "lucide-react";
+import { Apple, Search, House, Compass, Library, ListMusic, Heart, Clock3, Settings, Play, Pause, SkipBack, SkipForward, Volume2, MoreHorizontal, Plus, ChevronRight, Radio, Sparkles, Disc3, Music2, X, ShieldCheck, Headphones, Sun, Moon, Shuffle, Repeat, Airplay, SlidersHorizontal, Maximize2, Minimize2 } from "lucide-react";
 
 type Track = { id?: string; title: string; artist: string; album: string; albumId?: string; artistId?: string; time: string; cover: string; durationMs?: number };
 const demoTracks: Track[] = [
@@ -27,6 +27,10 @@ export default function App() {
   const [duration, setDuration] = useState(0);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [current, setCurrent] = useState(0);
+  const [showNowPlaying, setShowNowPlaying] = useState(false);
+  const [showQueue, setShowQueue] = useState(true);
+  const [shuffle, setShuffle] = useState(false);
+  const [repeat, setRepeat] = useState(false);
   const [query, setQuery] = useState("");
   const [searchResults, setSearchResults] = useState<Track[]>([]);
   const [searchArtists, setSearchArtists] = useState<Array<{id:string;name:string;cover:string}>>([]);
@@ -100,6 +104,7 @@ export default function App() {
       setPlaying(false);
       return;
     }
+    if (queueOverride) setTracks(queue);
     setCurrent(index);
     setPlaybackLoading(true);
     setPlaybackError("");
@@ -116,7 +121,10 @@ export default function App() {
     audio.src = result.url;
     audio.volume = volume / 100;
     audio.onended = () => {
-      if (queue.length) playTrack((index + 1) % queue.length, queue[(index + 1) % queue.length], queue);
+      if (!queue.length) return;
+      if (repeat) { audio.currentTime = 0; audio.play().catch(() => setPlaying(false)); return; }
+      const next = shuffle && queue.length > 1 ? (index + 1 + Math.floor(Math.random() * (queue.length - 1))) % queue.length : (index + 1) % queue.length;
+      playTrack(next, queue[next], queue);
     };
     audio.onerror = () => {
       setPlaying(false);
@@ -153,6 +161,11 @@ export default function App() {
   const activeTrack = tracks[current] || demoTracks[0];
   useEffect(() => { if (audioRef.current) audioRef.current.volume = volume / 100; }, [volume]);
   const toggleLike = (index: number) => setLiked(old => old.includes(index) ? old.filter(x => x !== index) : [...old, index]);
+  const playAdjacent = (direction: -1 | 1) => {
+    if (!tracks.length) return;
+    const next = direction === -1 ? (current + tracks.length - 1) % tracks.length : shuffle && tracks.length > 1 ? (current + 1 + Math.floor(Math.random() * (tracks.length - 1))) % tracks.length : (current + 1) % tracks.length;
+    playTrack(next, tracks[next], tracks);
+  };
   const togglePlayback = async () => {
     const audio = audioRef.current;
     if (!audio || !audio.src) {
@@ -224,8 +237,21 @@ export default function App() {
       </div>
     </main>
 
-    <footer className="player-bar"><div className="player-track"><div className={`player-cover ${activeTrack.cover}`} style={activeTrack.cover.startsWith("http") ? {backgroundImage:`url(${activeTrack.cover})`,backgroundSize:"cover",backgroundPosition:"center"} : undefined}>{activeTrack.cover.startsWith("http") ? null : <Music2 size={18}/>}</div><div className="player-meta"><b>{activeTrack.title}</b><span>{playbackError || activeTrack.artist}</span></div><button className={`player-like ${liked.includes(current) ? "liked" : ""}`} onClick={() => toggleLike(current)}><Heart size={17} fill={liked.includes(current) ? "currentColor" : "none"}/></button></div><div className="player-middle"><div className="transport"><button><Shuffle size={16}/></button><button onClick={() => playTrack((current + tracks.length - 1) % tracks.length)}><SkipBack size={18} fill="currentColor"/></button><button className="transport-play" onClick={togglePlayback} disabled={playbackLoading}>{playbackLoading ? <span className="player-spinner"/> : playing ? <Pause size={17} fill="currentColor"/> : <Play size={17} fill="currentColor"/>}</button><button onClick={() => playTrack((current + 1) % tracks.length)}><SkipForward size={18} fill="currentColor"/></button><button><Repeat size={16}/></button></div><div className="player-progress"><span>{formatTime(currentTime)}</span><input aria-label="Позиция воспроизведения" className="progress-seek" type="range" min="0" max={duration || 0} step="1" value={Math.min(currentTime, duration || 0)} onChange={e => { const next = Number(e.target.value); if (audioRef.current) audioRef.current.currentTime = next; setCurrentTime(next); }}/><span>{duration ? formatTime(duration) : activeTrack.time}</span></div></div><div className="player-extras"><button><Airplay size={17}/></button><button><ListMusic size={17}/></button><Volume2 size={16}/><input aria-label="Громкость" type="range" min="0" max="100" value={volume} onChange={e=>setVolume(Number(e.target.value))}/></div></footer>
+    <footer className="player-bar"><button className="player-track" onClick={() => setShowNowPlaying(true)} title="Открыть экран воспроизведения"><div className={`player-cover ${activeTrack.cover}`} style={activeTrack.cover.startsWith("http") ? {backgroundImage:`url(${activeTrack.cover})`,backgroundSize:"cover",backgroundPosition:"center"} : undefined}>{activeTrack.cover.startsWith("http") ? null : <Music2 size={18}/>}</div><div className="player-meta"><b>{activeTrack.title}</b><span>{playbackError || activeTrack.artist}</span></div></button><button className={`player-like ${liked.includes(current) ? "liked" : ""}`} onClick={() => toggleLike(current)}><Heart size={17} fill={liked.includes(current) ? "currentColor" : "none"}/></button></div><div className="player-middle"><div className="transport"><button className={shuffle ? "control-active" : ""} onClick={() => setShuffle(v => !v)} title="Перемешать"><Shuffle size={16}/></button><button onClick={() => playAdjacent(-1)}><SkipBack size={18} fill="currentColor"/></button><button className="transport-play" onClick={togglePlayback} disabled={playbackLoading}>{playbackLoading ? <span className="player-spinner"/> : playing ? <Pause size={17} fill="currentColor"/> : <Play size={17} fill="currentColor"/>}</button><button onClick={() => playAdjacent(1)}><SkipForward size={18} fill="currentColor"/></button><button className={repeat ? "control-active" : ""} onClick={() => setRepeat(v => !v)} title="Повтор текущего трека"><Repeat size={16}/></button></div><div className="player-progress"><span>{formatTime(currentTime)}</span><input aria-label="Позиция воспроизведения" className="progress-seek" type="range" min="0" max={duration || 0} step="1" value={Math.min(currentTime, duration || 0)} onChange={e => { const next = Number(e.target.value); if (audioRef.current) audioRef.current.currentTime = next; setCurrentTime(next); }}/><span>{duration ? formatTime(duration) : activeTrack.time}</span></div></div><div className="player-extras"><button><Airplay size={17}/></button><button onClick={() => { setShowNowPlaying(true); setShowQueue(true); }} title="Очередь"><ListMusic size={17}/></button><Volume2 size={16}/><input aria-label="Громкость" type="range" min="0" max="100" value={volume} onChange={e=>setVolume(Number(e.target.value))}/></div></footer>
 
+    {showNowPlaying && <div className="now-playing-overlay">
+      <div className="now-playing-top"><span className="now-playing-brand">LUMEN <i>NOW PLAYING</i></span><button className="close-button" onClick={() => setShowNowPlaying(false)} title="Свернуть"><Minimize2 size={17}/></button></div>
+      <div className={`now-playing-layout ${showQueue ? "with-queue" : ""}`}>
+        <section className="now-playing-main">
+          <div className="now-playing-art-wrap"><div className="now-playing-glow" style={activeTrack.cover.startsWith("http") ? {backgroundImage:`url(${activeTrack.cover})`} : undefined}/><div className={`now-playing-art ${activeTrack.cover}`} style={activeTrack.cover.startsWith("http") ? {backgroundImage:`url(${activeTrack.cover})`,backgroundSize:"cover",backgroundPosition:"center"} : undefined}>{activeTrack.cover.startsWith("http") ? null : <Music2 size={64}/>}</div></div>
+          <div className="now-playing-info"><div className="eyebrow">СЕЙЧАС ИГРАЕТ</div><h2>{activeTrack.title}</h2><p>{activeTrack.artist}</p><div className="now-playing-actions"><button className={liked.includes(current) ? "liked" : ""} onClick={() => toggleLike(current)}><Heart size={19} fill={liked.includes(current) ? "currentColor" : "none"}/></button><button onClick={() => setShowQueue(v => !v)}><ListMusic size={19}/></button></div></div>
+          <div className="now-playing-controls"><div className="player-progress"><span>{formatTime(currentTime)}</span><input aria-label="Позиция воспроизведения" className="progress-seek" type="range" min="0" max={duration || 0} step="1" value={Math.min(currentTime,duration||0)} onChange={e=>{const v=Number(e.target.value);if(audioRef.current)audioRef.current.currentTime=v;setCurrentTime(v);}}/><span>{duration ? formatTime(duration) : activeTrack.time}</span></div>
+            <div className="now-transport"><button className={shuffle ? "control-active" : ""} onClick={()=>setShuffle(v=>!v)}><Shuffle size={19}/></button><button onClick={()=>playAdjacent(-1)}><SkipBack size={25} fill="currentColor"/></button><button className="now-play" onClick={togglePlayback} disabled={playbackLoading}>{playbackLoading?<span className="player-spinner"/>:playing?<Pause size={25} fill="currentColor"/>:<Play size={25} fill="currentColor"/>}</button><button onClick={()=>playAdjacent(1)}><SkipForward size={25} fill="currentColor"/></button><button className={repeat ? "control-active" : ""} onClick={()=>setRepeat(v=>!v)}><Repeat size={19}/></button></div>
+          </div>
+        </section>
+        {showQueue && <aside className="now-queue"><div className="queue-heading"><div><div className="eyebrow">СЛЕДУЮЩИЕ</div><h3>Очередь</h3></div><span>{tracks.length} треков</span></div><div className="queue-list">{tracks.map((track,index)=><button key={`${track.id || track.title}-${index}`} className={`queue-row ${index===current ? "selected" : ""}`} onClick={()=>playTrack(index,track,tracks)}><span className="queue-number">{index===current && playing ? "♫" : String(index+1).padStart(2,"0")}</span><span className="queue-art" style={track.cover.startsWith("http") ? {backgroundImage:`url(${track.cover})`} : undefined}>{track.cover.startsWith("http") ? null : <Music2 size={14}/>}</span><span className="queue-meta"><b>{track.title}</b><small>{track.artist}</small></span><small className="queue-time">{track.time}</small></button>)}{!tracks.length && <div className="empty-state">Очередь пока пуста</div>}</div></aside>}
+      </div>
+    </div>}
     {showConnect && <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowConnect(false)}}><div className="connect-modal"><div className="modal-head"><div><div className="eyebrow">АККАУНТ И ИНТЕГРАЦИЯ</div><h2>Подключить Яндекс Музыку</h2></div><button className="close-button" onClick={()=>setShowConnect(false)}><X size={18}/></button></div><p className="modal-copy">Токен будет сохранён в защищённом хранилище Windows. Не вставляй его в публичные чаты и не отправляй в репозиторий.</p><label className="field-label" htmlFor="token">Токен Яндекс Музыки</label><textarea id="token" value={token} onChange={e=>setToken(e.target.value)} placeholder="Вставь токен здесь…" rows={3}/><div className="modal-foot"><button className="see-all" onClick={() => window.lumen?.openTokenHelp()}>Как получить токен ↗</button><span className="secure-note"><ShieldCheck size={14}/> Локальное шифрование</span><button className="feature-play" onClick={saveToken}>Проверить и подключить</button></div>{message && <div className="inline-message">{message}</div>}<div className="api-note">Токен проверяется напрямую через API Яндекс Музыки и сохраняется только после успешной проверки. Никогда не отправляй его другим людям.</div></div></div>}
     {message && !showConnect && <button className="toast" onClick={()=>setMessage("")}>{message}<X size={14}/></button>}
   </div>;
