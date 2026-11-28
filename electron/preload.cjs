@@ -3,6 +3,7 @@ contextBridge.exposeInMainWorld("lumen", {
   saveToken: (token) => ipcRenderer.invoke("auth:save-token", token),
   validateToken: () => ipcRenderer.invoke("auth:validate-token"),
   getLibrary: () => ipcRenderer.invoke("library:get"),
+  searchMusic: (query) => ipcRenderer.invoke("catalog:search", query),
   getStreamUrl: (trackId) => ipcRenderer.invoke("player:get-stream-url", trackId),
   openTokenHelp: () => ipcRenderer.invoke("auth:open-token-help"),
   hasToken: () => ipcRenderer.invoke("auth:has-token"),
