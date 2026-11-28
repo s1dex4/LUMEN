@@ -112,7 +112,7 @@ app.whenReady().then(() => {
   });
   ipcMain.handle("auth:has-token", async () => fs.existsSync(tokenPath()));
   ipcMain.handle("auth:open-token-help", async () => {
-    await shell.openExternal("https://ym.marshal.dev/token/");
+    await shell.openExternal("https://ym-token.marshal.dev/");
     return { ok: true };
   });
   ipcMain.handle("auth:clear-token", async () => {
