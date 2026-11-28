@@ -72,7 +72,7 @@ export default function App() {
     if (!window.lumen) { setMessage("Хранилище доступно в установленной Windows-версии."); return; }
     const result = await window.lumen.saveToken(token);
     setMessage(result.ok ? `Аккаунт подключён: ${result.account?.login || "Яндекс Музыка"}. Токен сохранён в защищённом хранилище.` : (result.error || "Не удалось проверить токен."));
-    if (result.ok) { setConnected(true); setAccountLogin(result.account?.login || ""); setToken(""); }
+    if (result.ok) { setConnected(true); setAccountLogin(result.account?.login || ""); setToken(""); await loadLibrary(); }
   };
   const filtered = useMemo(() => tracks.filter(t => (t.title + t.artist + t.album).toLowerCase().includes(query.toLowerCase())), [query]);
   const activeTrack = tracks[current] || demoTracks[0];
