@@ -7,6 +7,39 @@ const isDev = !app.isPackaged;
 const tokenPath = () => path.join(app.getPath("userData"), "auth.bin");
 let mainWindow;
 
+async function yandexRequest(token, endpoint) {
+  const response = await fetch(`https://api.music.yandex.net${endpoint}`, {
+    headers: { Authorization: `OAuth ${token}`, Accept: "application/json" },
+    signal: AbortSignal.timeout(20000)
+  });
+  if (!response.ok) {
+    const error = new Error(`Yandex API returned HTTP ${response.status}`);
+    error.status = response.status;
+    throw error;
+  }
+  return response.json();
+}
+
+function normalizeYandexTrack(track) {
+  const artists = Array.isArray(track.artists) ? track.artists.map((artist) => artist.name).filter(Boolean) : [];
+  const album = Array.isArray(track.albums) && track.albums[0] ? track.albums[0].title : "";
+  const coverUri = track.coverUri || track.ogImage || "";
+  const cover = coverUri
+    ? (coverUri.startsWith("http") ? coverUri : `https://${coverUri}`).replace("%%", "300x300")
+    : "";
+  const durationMs = Number(track.durationMs || 0);
+  return {
+    id: String(track.id ?? track.realId ?? ""),
+    title: track.title || "Без названия",
+    artist: artists.join(", ") || "Неизвестный исполнитель",
+    album,
+    time: durationMs ? `${Math.floor(durationMs / 60000)}:${String(Math.floor(durationMs / 1000) % 60).padStart(2, "0")}` : "--:--",
+    durationMs,
+    cover,
+    available: track.available !== false
+  };
+}
+
 async function validateYandexToken(token) {
   const response = await fetch("https://api.music.yandex.net/account/status", {
     headers: { Authorization: `OAuth ${token}`, Accept: "application/json" },
@@ -108,6 +141,43 @@ app.whenReady().then(() => {
     } catch (error) {
       console.error("[LUMEN auth]", error);
       return { ok: false, error: "Не удалось проверить сохранённый токен." };
+    }
+  });
+  ipcMain.handle("library:get", async () => {
+    if (!fs.existsSync(tokenPath())) return { ok: false, error: "Сначала подключи Яндекс Музыку." };
+    try {
+      const token = safeStorage.decryptString(fs.readFileSync(tokenPath()));
+      const status = await yandexRequest(token, "/account/status");
+      const account = status?.result?.account;
+      if (!account?.uid) return { ok: false, error: "Не удалось определить аккаунт Яндекса." };
+
+      const [playlistsResponse, likesResponse] = await Promise.all([
+        yandexRequest(token, `/users/${account.uid}/playlists/list`),
+        yandexRequest(token, `/users/${account.uid}/likes/tracks`)
+      ]);
+
+      const playlists = Array.isArray(playlistsResponse?.result) ? playlistsResponse.result.map((playlist) => ({
+        id: String(playlist.kind),
+        title: playlist.title || "Без названия",
+        trackCount: Number(playlist.trackCount || 0),
+        cover: playlist.cover?.uri ? `https://${playlist.cover.uri}`.replace("%%", "300x300") : ""
+      })) : [];
+
+      const likedEntries = likesResponse?.result?.library?.tracks || [];
+      const trackIds = likedEntries.slice(0, 100).map((item) => item.id).filter(Boolean);
+      let tracks = [];
+      if (trackIds.length) {
+        const ids = trackIds.map((id) => typeof id === "string" ? id : `${id.id}:${id.albumId}`).join(",");
+        const tracksResponse = await yandexRequest(token, `/tracks?track-ids=${encodeURIComponent(ids)}`);
+        tracks = (tracksResponse?.result || []).map(normalizeYandexTrack);
+      }
+      return { ok: true, account: { login: account.login || account.display_name || "Яндекс Музыка" }, playlists, tracks };
+    } catch (error) {
+      console.error("[LUMEN library]", error);
+      if (error.status === 401 || error.status === 403) {
+        return { ok: false, error: "Яндекс отклонил токен. Переподключи аккаунт." };
+      }
+      return { ok: false, error: "Не удалось загрузить медиатеку. Попробуй обновить её позже." };
     }
   });
   ipcMain.handle("auth:has-token", async () => fs.existsSync(tokenPath()));
