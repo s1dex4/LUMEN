@@ -1,6 +1,6 @@
 {
   "name": "lumen-music-player",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "LUMEN — Apple-inspired desktop music player",
   "main": "electron/main.cjs",
