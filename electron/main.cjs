@@ -34,6 +34,8 @@ function normalizeYandexTrack(track) {
     title: track.title || "Без названия",
     artist: artists.join(", ") || "Неизвестный исполнитель",
     album,
+    albumId: Array.isArray(track.albums) && track.albums[0] ? String(track.albums[0].id || "") : "",
+    artistId: Array.isArray(track.artists) && track.artists[0] ? String(track.artists[0].id || "") : "",
     time: durationMs ? `${Math.floor(durationMs / 60000)}:${String(Math.floor(durationMs / 1000) % 60).padStart(2, "0")}` : "--:--",
     durationMs,
     cover,
@@ -182,7 +184,7 @@ app.whenReady().then(() => {
     }
   });
   ipcMain.handle("catalog:get-entity", async (_event, kind, id) => {
-    if (!["playlist", "album", "artist"].includes(kind) || !/^\\d+$/.test(String(id))) return { ok: false, error: "Некорректный запрос." };
+    if (!["playlist", "album", "artist"].includes(kind) || !/^\d+$/.test(String(id))) return { ok: false, error: "Некорректный запрос." };
     if (!fs.existsSync(tokenPath())) return { ok: false, error: "Сначала подключи Яндекс Музыку." };
     try {
       const token = safeStorage.decryptString(fs.readFileSync(tokenPath()));
