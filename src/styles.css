@@ -42,3 +42,16 @@
 .queue-list{overflow:auto;min-height:0;scrollbar-width:thin;scrollbar-color:var(--line) transparent}.queue-row{width:100%;height:58px;display:flex;align-items:center;gap:10px;padding:5px 8px;border-radius:8px;background:transparent;color:var(--text);text-align:left}.queue-row:hover,.queue-row.selected{background:var(--surface-soft)}.queue-number{width:20px;text-align:center;color:var(--muted);font-size:10px}.queue-art{width:39px;height:39px;border-radius:6px;flex-shrink:0;display:grid;place-items:center;background:linear-gradient(135deg,#b77d8d,#45445f) center/cover;color:#ffffffb8}.queue-meta{min-width:0;flex:1}.queue-meta b,.queue-meta small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.queue-meta b{font-size:11px;font-weight:650}.queue-meta small{font-size:9px;color:var(--muted);margin-top:4px}.queue-time{font-size:9px;color:var(--muted)}
 @media(max-width:850px){.now-playing-layout.with-queue{grid-template-columns:minmax(0,1fr) minmax(220px,.8fr);gap:14px}.now-playing-overlay{padding:15px}.now-queue{padding-left:12px}.now-playing-art-wrap{width:min(35vh,38vw)}}
 @media(max-width:650px){.now-playing-layout.with-queue{grid-template-columns:1fr}.now-queue{display:none}.now-playing-art-wrap{width:min(38vh,70vw)}.now-playing-main{padding:0 5px}}
+
+
+/* Queue controls — LUMEN 0.3 */
+.queue-row-wrap{display:flex;align-items:center;gap:4px;border-radius:9px;padding-right:5px;transition:background .15s}
+.queue-row-wrap:hover{background:var(--surface-soft)}
+.queue-row-wrap .queue-row{width:auto;min-width:0;flex:1}
+.queue-row-tools{display:flex;align-items:center;gap:1px;opacity:0;transition:opacity .15s}
+.queue-row-wrap:hover .queue-row-tools,.queue-row-wrap:focus-within .queue-row-tools{opacity:1}
+.queue-row-tools button{width:24px;height:28px;display:grid;place-items:center;border-radius:6px;background:transparent;color:var(--muted)}
+.queue-row-tools button:hover:not(:disabled){background:var(--line);color:var(--text)}
+.queue-row-tools button:disabled{opacity:.2;cursor:default}
+.queue-row-wrap .queue-row:hover,.queue-row-wrap .queue-row.selected{background:transparent}
+@media(max-width:650px){.queue-row-tools{opacity:1}.queue-row-tools button{width:22px}}
