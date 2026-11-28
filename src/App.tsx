@@ -188,13 +188,13 @@ export default function App() {
     <aside className="sidebar">
       <div className="window-controls"><span>YOUR MUSIC SPACE</span></div>
       <button className="brand" onClick={() => setActive("Слушать")}><span className="brand-mark"><Apple size={19} fill="currentColor"/></span><span className="brand-name">LUMEN</span></button>
-      <label className="search-box"><Search size={15}/><input value={query} onChange={e => { setQuery(e.target.value); setActive(e.target.value ? "Поиск" : "Слушать"); }} onFocus={() => { if (query) setActive("Поиск"); }} placeholder="Поиск музыки, артистов, альбомов"/><kbd>⌘ F</kbd></label>
+      <label className="search-box"><Search size={15}/><input value={query} onChange={e => { setQuery(e.target.value); setEntity(null); setActive(e.target.value ? "Поиск" : "Слушать"); }} onFocus={() => { if (query) setActive("Поиск"); }} placeholder="Поиск музыки, артистов, альбомов"/><kbd>⌘ F</kbd></label>
       <div className="side-label">APPLE MUSIC</div>
-      <nav className="side-nav">{mainNav.map(item => <button key={item.label} className={active === item.label ? "active" : ""} onClick={() => setActive(item.label)}><item.icon size={17}/><span>{item.label}</span></button>)}</nav>
+      <nav className="side-nav">{mainNav.map(item => <button key={item.label} className={active === item.label ? "active" : ""} onClick={() => { setEntity(null); setActive(item.label); }}><item.icon size={17}/><span>{item.label}</span></button>)}</nav>
       <div className="side-label library-label">МЕДИАТЕКА</div>
       <nav className="side-nav library-nav">{libraryNav.map(item => <button key={item.label} className={active === item.label ? "active" : ""} onClick={() => setActive(item.label)}><item.icon size={16}/><span>{item.label}</span></button>)}</nav>
       <div className="side-playlists-head"><span>ПЛЕЙЛИСТЫ</span><button onClick={() => setMessage("Создание плейлистов подключим вместе с API.")}><Plus size={15}/></button></div>
-      <div className="side-playlists"><button onClick={() => setActive("Плейлисты")}><span className="mini-art mini-one"/><span>На повторе</span></button><button onClick={() => setActive("Плейлисты")}><span className="mini-art mini-two"/><span>Для фокуса</span></button><button onClick={() => setActive("Плейлисты")}><span className="mini-art mini-three"/><span>Открытия недели</span></button></div>
+      <div className="side-playlists">{playlists.slice(0,4).map((item,index)=><button key={item.id} onClick={() => openEntity("playlist",item.id)}><span className={`mini-art mini-${["one","two","three"][index%3]}`} style={item.cover?{backgroundImage:`url(${item.cover})`}:undefined}/><span>{item.title}</span></button>)}</div>
       <div className="sidebar-bottom"><div className="account-status"><span className={`status-dot ${connected ? "connected" : ""}`}/><div><b>{connected ? (accountLogin || "Яндекс подключён") : "Яндекс Музыка"}</b><span>{connected ? "Токен сохранён" : "Подключи аккаунт"}</span></div></div><button className="settings-link" onClick={() => setShowConnect(true)}><Settings size={16}/> Аккаунт и настройки</button></div>
     </aside>
 
