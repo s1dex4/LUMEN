@@ -55,3 +55,9 @@
 .queue-row-tools button:disabled{opacity:.2;cursor:default}
 .queue-row-wrap .queue-row:hover,.queue-row-wrap .queue-row.selected{background:transparent}
 @media(max-width:650px){.queue-row-tools{opacity:1}.queue-row-tools button{width:22px}}
+
+
+/* Expanded player refinements */
+.now-playing-volume{display:flex;align-items:center;justify-content:center;gap:10px;width:min(280px,70%);margin:18px auto 0;color:var(--muted)}
+.now-playing-volume input{width:100%;accent-color:var(--accent)}
+.now-playing-volume span{font-size:10px;min-width:32px;text-align:right;font-variant-numeric:tabular-nums}
