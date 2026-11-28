@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Apple, Search, House, Compass, Library, ListMusic, Heart, Clock3, Settings, Play, Pause, SkipBack, SkipForward, Volume2, MoreHorizontal, Plus, ChevronRight, Radio, Sparkles, Disc3, Music2, X, ShieldCheck, Headphones, Sun, Moon, Shuffle, Repeat, Airplay, SlidersHorizontal } from "lucide-react";
 
-type Track = { title: string; artist: string; album: string; time: string; cover: string };
+type Track = { id?: string; title: string; artist: string; album: string; time: string; cover: string; durationMs?: number };
 const demoTracks: Track[] = [
   { title: "Midnight City", artist: "M83", album: "Hurry Up, We're Dreaming", time: "4:03", cover: "cover-a" },
   { title: "The Less I Know The Better", artist: "Tame Impala", album: "Currents", time: "3:36", cover: "cover-b" },
@@ -21,6 +21,11 @@ const mixes = [
 export default function App() {
   const [active, setActive] = useState("Слушать");
   const [playing, setPlaying] = useState(false);
+  const [playbackLoading, setPlaybackLoading] = useState(false);
+  const [playbackError, setPlaybackError] = useState("");
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const [current, setCurrent] = useState(0);
   const [query, setQuery] = useState("");
   const [showConnect, setShowConnect] = useState(false);
@@ -66,7 +71,45 @@ export default function App() {
     }).catch(() => {});
   }, []);
   useEffect(() => { try { localStorage.setItem("lumen-theme", theme); } catch {} }, [theme]);
-  const playTrack = (index: number) => { setCurrent(index); setPlaying(true); };
+  const playTrack = async (index: number) => {
+    const track = tracks[index];
+    if (!track) return;
+    if (!track.id) {
+      setPlaybackError("Этот демонстрационный трек нельзя воспроизвести. Обнови медиатеку Яндекс Музыки.");
+      setPlaying(false);
+      return;
+    }
+    setCurrent(index);
+    setPlaybackLoading(true);
+    setPlaybackError("");
+    const result = await window.lumen?.getStreamUrl(track.id);
+    setPlaybackLoading(false);
+    if (!result?.ok || !result.url) {
+      setPlaying(false);
+      setPlaybackError(result?.error || "Не удалось получить аудиопоток.");
+      setMessage(result?.error || "Не удалось получить аудиопоток.");
+      return;
+    }
+    const audio = audioRef.current || new Audio();
+    audioRef.current = audio;
+    audio.src = result.url;
+    audio.volume = volume / 100;
+    audio.onended = () => {
+      if (tracks.length) playTrack((index + 1) % tracks.length);
+    };
+    audio.onerror = () => {
+      setPlaying(false);
+      setPlaybackError("Не удалось воспроизвести поток. Попробуй другой трек.");
+    };
+    try {
+      await audio.play();
+      setPlaying(true);
+    } catch (error) {
+      console.error("[LUMEN playback]", error);
+      setPlaying(false);
+      setPlaybackError("Браузерный аудиодвижок не смог запустить этот поток.");
+    }
+  };
   const saveToken = async () => {
     if (!token.trim()) { setMessage("Вставь токен, чтобы продолжить."); return; }
     if (!window.lumen) { setMessage("Хранилище доступно в установленной Windows-версии."); return; }
@@ -76,7 +119,39 @@ export default function App() {
   };
   const filtered = useMemo(() => tracks.filter(t => (t.title + t.artist + t.album).toLowerCase().includes(query.toLowerCase())), [query]);
   const activeTrack = tracks[current] || demoTracks[0];
+  useEffect(() => { if (audioRef.current) audioRef.current.volume = volume / 100; }, [volume]);
   const toggleLike = (index: number) => setLiked(old => old.includes(index) ? old.filter(x => x !== index) : [...old, index]);
+  const togglePlayback = async () => {
+    const audio = audioRef.current;
+    if (!audio || !audio.src) {
+      await playTrack(current);
+      return;
+    }
+    if (audio.paused) {
+      try { await audio.play(); setPlaying(true); }
+      catch { setPlaybackError("Не удалось продолжить воспроизведение."); }
+    } else {
+      audio.pause();
+      setPlaying(false);
+    }
+  };
+  const formatTime = (seconds: number) => {
+    if (!Number.isFinite(seconds)) return "0:00";
+    return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+  };
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    const update = () => { setCurrentTime(audio.currentTime || 0); setDuration(audio.duration || 0); };
+    audio.addEventListener("timeupdate", update);
+    audio.addEventListener("loadedmetadata", update);
+    audio.addEventListener("durationchange", update);
+    return () => {
+      audio.removeEventListener("timeupdate", update);
+      audio.removeEventListener("loadedmetadata", update);
+      audio.removeEventListener("durationchange", update);
+    };
+  }, [playbackLoading]);
 
   return <div className={`app-shell theme-${theme}`}>
     <aside className="sidebar">
@@ -103,7 +178,7 @@ export default function App() {
       </div>
     </main>
 
-    <footer className="player-bar"><div className="player-track"><div className={`player-cover ${activeTrack.cover}`} style={activeTrack.cover.startsWith("http") ? {backgroundImage:`url(${activeTrack.cover})`,backgroundSize:"cover",backgroundPosition:"center"} : undefined}>{activeTrack.cover.startsWith("http") ? null : <Music2 size={18}/>}</div><div className="player-meta"><b>{activeTrack.title}</b><span>{activeTrack.artist}</span></div><button className={`player-like ${liked.includes(current) ? "liked" : ""}`} onClick={() => toggleLike(current)}><Heart size={17} fill={liked.includes(current) ? "currentColor" : "none"}/></button></div><div className="player-middle"><div className="transport"><button><Shuffle size={16}/></button><button onClick={() => playTrack((current + tracks.length - 1) % tracks.length)}><SkipBack size={18} fill="currentColor"/></button><button className="transport-play" onClick={() => setPlaying(!playing)}>{playing ? <Pause size={17} fill="currentColor"/> : <Play size={17} fill="currentColor"/>}</button><button onClick={() => playTrack((current + 1) % tracks.length)}><SkipForward size={18} fill="currentColor"/></button><button><Repeat size={16}/></button></div><div className="player-progress"><span>1:24</span><div className="progress-line"><i/></div><span>{activeTrack.time}</span></div></div><div className="player-extras"><button><Airplay size={17}/></button><button><ListMusic size={17}/></button><Volume2 size={16}/><input aria-label="Громкость" type="range" min="0" max="100" value={volume} onChange={e=>setVolume(Number(e.target.value))}/></div></footer>
+    <footer className="player-bar"><div className="player-track"><div className={`player-cover ${activeTrack.cover}`} style={activeTrack.cover.startsWith("http") ? {backgroundImage:`url(${activeTrack.cover})`,backgroundSize:"cover",backgroundPosition:"center"} : undefined}>{activeTrack.cover.startsWith("http") ? null : <Music2 size={18}/>}</div><div className="player-meta"><b>{activeTrack.title}</b><span>{playbackError || activeTrack.artist}</span></div><button className={`player-like ${liked.includes(current) ? "liked" : ""}`} onClick={() => toggleLike(current)}><Heart size={17} fill={liked.includes(current) ? "currentColor" : "none"}/></button></div><div className="player-middle"><div className="transport"><button><Shuffle size={16}/></button><button onClick={() => playTrack((current + tracks.length - 1) % tracks.length)}><SkipBack size={18} fill="currentColor"/></button><button className="transport-play" onClick={togglePlayback} disabled={playbackLoading}>{playbackLoading ? <span className="player-spinner"/> : playing ? <Pause size={17} fill="currentColor"/> : <Play size={17} fill="currentColor"/>}</button><button onClick={() => playTrack((current + 1) % tracks.length)}><SkipForward size={18} fill="currentColor"/></button><button><Repeat size={16}/></button></div><div className="player-progress"><span>{formatTime(currentTime)}</span><input aria-label="Позиция воспроизведения" className="progress-seek" type="range" min="0" max={duration || 0} step="1" value={Math.min(currentTime, duration || 0)} onChange={e => { const next = Number(e.target.value); if (audioRef.current) audioRef.current.currentTime = next; setCurrentTime(next); }}/><span>{duration ? formatTime(duration) : activeTrack.time}</span></div></div><div className="player-extras"><button><Airplay size={17}/></button><button><ListMusic size={17}/></button><Volume2 size={16}/><input aria-label="Громкость" type="range" min="0" max="100" value={volume} onChange={e=>setVolume(Number(e.target.value))}/></div></footer>
 
     {showConnect && <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowConnect(false)}}><div className="connect-modal"><div className="modal-head"><div><div className="eyebrow">АККАУНТ И ИНТЕГРАЦИЯ</div><h2>Подключить Яндекс Музыку</h2></div><button className="close-button" onClick={()=>setShowConnect(false)}><X size={18}/></button></div><p className="modal-copy">Токен будет сохранён в защищённом хранилище Windows. Не вставляй его в публичные чаты и не отправляй в репозиторий.</p><label className="field-label" htmlFor="token">Токен Яндекс Музыки</label><textarea id="token" value={token} onChange={e=>setToken(e.target.value)} placeholder="Вставь токен здесь…" rows={3}/><div className="modal-foot"><button className="see-all" onClick={() => window.lumen?.openTokenHelp()}>Как получить токен ↗</button><span className="secure-note"><ShieldCheck size={14}/> Локальное шифрование</span><button className="feature-play" onClick={saveToken}>Проверить и подключить</button></div>{message && <div className="inline-message">{message}</div>}<div className="api-note">Токен проверяется напрямую через API Яндекс Музыки и сохраняется только после успешной проверки. Никогда не отправляй его другим людям.</div></div></div>}
     {message && !showConnect && <button className="toast" onClick={()=>setMessage("")}>{message}<X size={14}/></button>}
