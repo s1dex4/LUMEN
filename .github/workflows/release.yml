@@ -42,9 +42,9 @@ jobs:
             }
           }
           $files = Get-ChildItem -Path release -File | Where-Object {
-            $_.Name -match '\\.exe(\\.blockmap)?$' -or $_.Name -eq 'latest.yml'
+            $_.Name -match '\.exe(\.blockmap)?$' -or $_.Name -eq 'latest.yml'
           }
-          if (-not ($files | Where-Object { $_.Name -match '\\.exe$' })) {
+          if (-not ($files | Where-Object { $_.Name -match '\.exe$' })) {
             throw "Windows installer was not generated."
           }
           if (-not ($files | Where-Object { $_.Name -eq 'latest.yml' })) {
