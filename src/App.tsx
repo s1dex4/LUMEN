@@ -284,8 +284,28 @@ export default function App() {
             <p>{libraryLoaded ? "Вся твоя коллекция — в одном красивом пространстве." : "Подключи Яндекс Музыку и собери своё пространство для прослушивания."}</p>
             <div className="home-hero-actions"><button className="home-primary" onClick={() => libraryLoaded && tracks.length ? playTrack(0) : setShowConnect(true)}><Play size={15} fill="currentColor"/>{libraryLoaded && tracks.length ? "Начать слушать" : "Подключить музыку"}</button><button className="home-secondary" onClick={() => setActive("Песни")}>Открыть медиатеку <ChevronRight size={15}/></button></div>
           </div>
-          <div className="home-hero-visual"><div className="home-orbit orbit-one"/><div className="home-orbit orbit-two"/><div className="home-vinyl"><div className="home-vinyl-label"><AudioMark/></div></div><div className="home-floating-note note-one">♫</div><div className="home-floating-note note-two">♪</div><div className="home-visual-caption">SOUND IN MOTION <span>✦</span></div></div>
+          <div className="home-hero-visual home-now-visual">
+            <div className="home-now-glow" style={activeTrack.cover.startsWith("http") ? {backgroundImage:`url(${activeTrack.cover})`} : undefined}/>
+            <div className="home-now-disc" style={activeTrack.cover.startsWith("http") ? {backgroundImage:`url(${activeTrack.cover})`} : undefined}>
+              {!activeTrack.cover.startsWith("http") && <AudioMark/>}
+              <span className="home-now-disc-play"><button onClick={togglePlayback} aria-label={playing ? "Пауза" : "Продолжить"}>{playing ? <Pause size={21} fill="currentColor"/> : <Play size={21} fill="currentColor"/>}</button></span>
+            </div>
+            <div className="home-now-track"><span>СЕЙЧАС В LUMEN</span><b>{activeTrack.title}</b><small>{activeTrack.artist}</small></div>
+            <div className="home-visual-caption">NOW PLAYING <span>✦</span></div>
+          </div>
           <div className="home-hero-foot"><span>YOUR PERSONAL MUSIC SPACE</span><span>01 — LUMEN</span></div>
+        </section>
+        <section className="home-overview">
+          <button className="home-overview-item" onClick={() => setActive("Песни")}><span className="home-overview-icon"><Music2 size={17}/></span><span><b>{tracks.length}</b><small>ПЕСЕН В МЕДИАТЕКЕ</small></span><ChevronRight size={15}/></button>
+          <button className="home-overview-item" onClick={() => setActive("Плейлисты")}><span className="home-overview-icon violet"><ListMusic size={17}/></span><span><b>{playlists.length}</b><small>ПЛЕЙЛИСТОВ</small></span><ChevronRight size={15}/></button>
+          <button className="home-overview-item" onClick={() => setActive("Избранное")}><span className="home-overview-icon pink"><Heart size={17}/></span><span><b>{liked.length}</b><small>В ИЗБРАННОМ</small></span><ChevronRight size={15}/></button>
+          <button className="home-overview-item" onClick={() => setActive("История")}><span className="home-overview-icon amber"><Clock3 size={17}/></span><span><b>{recentTracks.length}</b><small>В ИСТОРИИ</small></span><ChevronRight size={15}/></button>
+        </section>
+        <section className="home-shortcuts">
+          <button onClick={() => setActive("Избранное")}><Heart size={14}/> Избранное</button>
+          <button onClick={() => setActive("Альбомы")}><Disc3 size={14}/> Альбомы</button>
+          <button onClick={() => setActive("Исполнители")}><Headphones size={14}/> Исполнители</button>
+          <button onClick={() => setActive("История")}><Clock3 size={14}/> История</button>
         </section>
         <section className="home-section">
           <div className="home-section-heading"><div><span className="home-section-kicker">ПРОДОЛЖАЙ СЛУШАТЬ</span><h2>Недавно прослушанное</h2></div><button className="home-text-link" onClick={() => setActive("История")}>Вся история <ChevronRight size={15}/></button></div>
