@@ -28,6 +28,10 @@ export default function App() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [current, setCurrent] = useState(0);
   const [query, setQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<Track[]>([]);
+  const [searchArtists, setSearchArtists] = useState<Array<{id:string;name:string;cover:string}>>([]);
+  const [searchAlbums, setSearchAlbums] = useState<Array<{id:string;title:string;artist:string;cover:string}>>([]);
+  const [searchLoading, setSearchLoading] = useState(false);
   const [showConnect, setShowConnect] = useState(false);
   const [token, setToken] = useState("");
   const [connected, setConnected] = useState(false);
@@ -71,6 +75,20 @@ export default function App() {
     }).catch(() => {});
   }, []);
   useEffect(() => { try { localStorage.setItem("lumen-theme", theme); } catch {} }, [theme]);
+  useEffect(() => {
+    if (query.trim().length < 2) { setSearchResults([]); setSearchArtists([]); setSearchAlbums([]); return; }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      if (!window.lumen) return;
+      setSearchLoading(true);
+      const result = await window.lumen.searchMusic(query.trim());
+      if (cancelled) return;
+      setSearchLoading(false);
+      if (result.ok) { setSearchResults(result.tracks || []); setSearchArtists(result.artists || []); setSearchAlbums(result.albums || []); }
+      else setMessage(result.error || "Поиск временно недоступен.");
+    }, 350);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [query]);
   const playTrack = async (index: number) => {
     const track = tracks[index];
     if (!track) return;
@@ -157,7 +175,7 @@ export default function App() {
     <aside className="sidebar">
       <div className="window-controls"><span>YOUR MUSIC SPACE</span></div>
       <button className="brand" onClick={() => setActive("Слушать")}><span className="brand-mark"><Apple size={19} fill="currentColor"/></span><span className="brand-name">LUMEN</span></button>
-      <label className="search-box"><Search size={15}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Поиск"/><kbd>⌘ F</kbd></label>
+      <label className="search-box"><Search size={15}/><input value={query} onChange={e => { setQuery(e.target.value); setActive(e.target.value ? "Поиск" : "Слушать"); }} onFocus={() => { if (query) setActive("Поиск"); }} placeholder="Поиск музыки, артистов, альбомов"/><kbd>⌘ F</kbd></label>
       <div className="side-label">APPLE MUSIC</div>
       <nav className="side-nav">{mainNav.map(item => <button key={item.label} className={active === item.label ? "active" : ""} onClick={() => setActive(item.label)}><item.icon size={17}/><span>{item.label}</span></button>)}</nav>
       <div className="side-label library-label">МЕДИАТЕКА</div>
@@ -171,6 +189,13 @@ export default function App() {
       <header className="toolbar"><div/><div className="toolbar-center"><span className="toolbar-title">LUMEN</span><span className="toolbar-separator">/</span><span>{active}</span></div><div className="toolbar-actions"><button className="theme-toggle" onClick={() => setTheme(theme === "light" ? "dark" : "light")} title={theme === "light" ? "Тёмная тема" : "Светлая тема"}>{theme === "light" ? <Moon size={16}/> : <Sun size={16}/>}</button><button className="account-button" onClick={() => setShowConnect(true)}><span className="account-avatar">L</span><ChevronRight size={13}/></button></div></header>
       <div className="content-scroll">
         <section className="page-intro"><div><div className="eyebrow">ТВОЯ МУЗЫКА — ТВОЙ МИР</div><h1>{active}</h1><p>Музыка для каждого момента.</p></div><div className="intro-actions"><button className="round-tool"><SlidersHorizontal size={17}/></button><button className="round-tool"><MoreHorizontal size={18}/></button></div></section>
+{active === "Поиск" && query.trim().length >= 2 ? <section className="search-page">
+<div className="section-title-row"><div><div className="eyebrow">ЯНДЕКС МУЗЫКА</div><h2>Результаты поиска</h2><p>{searchLoading ? "Ищем музыку…" : `По запросу «${query}»`}</p></div></div>
+{searchLoading && <div className="search-loading"><span className="player-spinner"/> Ищем треки, альбомы и исполнителей</div>}
+{!searchLoading && searchArtists.length > 0 && <><div className="section-title-row search-subhead"><h3>Исполнители</h3></div><div className="search-entity-grid">{searchArtists.map(artist => <button className="search-entity" key={artist.id}><span className="search-entity-art" style={artist.cover ? {backgroundImage:`url(${artist.cover})`} : undefined}/><b>{artist.name}</b><small>Исполнитель</small></button>)}</div></>}
+{!searchLoading && searchAlbums.length > 0 && <><div className="section-title-row search-subhead"><h3>Альбомы</h3></div><div className="search-entity-grid albums">{searchAlbums.map(album => <button className="search-entity" key={album.id}><span className="search-entity-art album" style={album.cover ? {backgroundImage:`url(${album.cover})`} : undefined}/><b>{album.title}</b><small>{album.artist}</small></button>)}</div></>}
+{!searchLoading && <><div className="section-title-row search-subhead"><h3>Песни</h3><span>{searchResults.length} результатов</span></div><div className="songs-table"><div className="songs-head"><span>#</span><span>НАЗВАНИЕ</span><span>АЛЬБОМ</span><span><Clock3 size={14}/></span><span/></div>{searchResults.map((track,index)=><div className="song-row" key={track.id}><button className="song-index" onClick={()=>{setTracks(searchResults);playTrack(index);}}>{String(index+1).padStart(2,"0")}</button><button className="song-main" onClick={()=>{setTracks(searchResults);playTrack(index);}}><span className="song-cover" style={track.cover?{backgroundImage:`url(${track.cover})`,backgroundSize:"cover",backgroundPosition:"center"}:undefined}><Music2 size={16}/></span><span><b>{track.title}</b><small>{track.artist}</small></span></button><span className="song-album">{track.album}</span><span className="song-time">{track.time}</span><div className="song-actions"><button><Heart size={15}/></button><button><MoreHorizontal size={17}/></button></div></div>)}{!searchResults.length && !searchArtists.length && !searchAlbums.length && <div className="empty-state">Ничего не найдено. Попробуй другой запрос.</div>}</div></>}
+</section> : null}
         <section className="featured"><div className="featured-copy"><div className="feature-kicker"><Sparkles size={13}/> ПОДБОРКА ДЛЯ ТЕБЯ</div><h2>Звучание<br/><em>твоего дня.</em></h2><p>Открой музыку, которая подходит именно этому моменту.</p><button className="feature-play" onClick={() => playTrack(0)}><Play size={14} fill="currentColor"/> Слушать</button></div><div className="featured-art"><div className="art-glow"/><div className="art-disc"><div className="disc-label"><AudioMark/></div></div><div className="art-ribbon">LUMEN <span>SELECTION</span></div></div><div className="feature-caption">LUMEN MIX <span>•</span> 2026</div></section>
         <section className="content-section"><div className="section-title-row"><div><h2>Твоя медиатека</h2><p>{libraryLoading ? "Загружаем музыку из Яндекс Музыки…" : libraryLoaded ? `${playlists.length} плейлистов · ${tracks.length} треков из избранного` : "Подборки и музыка под настроение"}</p></div><div className="intro-actions"><button className="see-all" onClick={loadLibrary}>{libraryLoading ? "Загрузка…" : "Обновить"} <ChevronRight size={14}/></button><button className="see-all" onClick={() => setActive("Плейлисты")}>Все <ChevronRight size={14}/></button></div></div><div className="mix-grid">{(playlists.length ? playlists.slice(0, 4).map(p => ({name:p.title,detail:`${p.trackCount} треков`,cover:"mix-night"})) : mixes).map((mix, i) => <button className="mix-card" key={`${mix.name}-${i}`} onClick={() => setActive("Плейлисты")}><span className={`mix-art ${mix.cover}`}><span className="mix-art-symbol">{i===0?<Heart size={27}/>:i===1?<Disc3 size={29}/>:i===2?<AudioMark/>:<Headphones size={28}/>}</span></span><b>{mix.name}</b><span>{mix.detail}</span></button>)}</div></section>
         <section className="content-section songs-section"><div className="section-title-row"><div><h2>{libraryLoaded ? "Мне нравится" : "Демо-треки"}</h2><p>{libraryLoaded ? "Треки из твоего избранного Яндекс Музыки" : "Пример интерфейса до подключения медиатеки"}</p></div><button className="see-all" onClick={() => setActive("Недавно добавленные")}>Показать всё <ChevronRight size={14}/></button></div><div className="songs-table"><div className="songs-head"><span>#</span><span>НАЗВАНИЕ</span><span>АЛЬБОМ</span><span><Clock3 size={14}/></span><span/></div>{filtered.map(track => { const index = tracks.indexOf(track); return <div className={`song-row ${current === index && playing ? "is-playing" : ""}`} key={track.title}><button className="song-index" onClick={() => playTrack(index)}>{current === index && playing ? <span className="playing-bars">▮▮</span> : String(index+1).padStart(2,"0")}</button><button className="song-main" onClick={() => playTrack(index)}><span className={`song-cover ${track.cover}`} style={track.cover.startsWith("http") ? {backgroundImage:`url(${track.cover})`,backgroundSize:"cover",backgroundPosition:"center"} : undefined}>{track.cover.startsWith("http") ? null : <Music2 size={16}/>}</span><span><b>{track.title}</b><small>{track.artist}</small></span></button><span className="song-album">{track.album}</span><span className="song-time">{track.time}</span><div className="song-actions"><button onClick={() => toggleLike(index)} className={liked.includes(index) ? "liked" : ""}><Heart size={15} fill={liked.includes(index) ? "currentColor" : "none"}/></button><button><MoreHorizontal size={17}/></button></div></div>; })}{filtered.length === 0 && <div className="empty-state">Ничего не найдено. Попробуй другой запрос.</div>}</div></section>
