@@ -183,7 +183,7 @@ app.whenReady().then(() => {
   });
   ipcMain.handle("player:get-stream-url", async (_event, trackId) => {
     if (!fs.existsSync(tokenPath())) return { ok: false, error: "Сначала подключи Яндекс Музыку." };
-    if (!trackId || !/^\\d+$/.test(String(trackId))) return { ok: false, error: "Некорректный ID трека." };
+    if (!trackId || !/^\d+$/.test(String(trackId))) return { ok: false, error: "Некорректный ID трека." };
     try {
       const token = safeStorage.decryptString(fs.readFileSync(tokenPath()));
       const infoResponse = await yandexRequest(token, `/tracks/${encodeURIComponent(trackId)}/download-info?can_use_streaming=true`);
@@ -205,7 +205,7 @@ app.whenReady().then(() => {
       const timestamp = readTag("ts");
       const salt = readTag("s");
       if (!host || !pathValue || !timestamp || !salt) throw new Error("Invalid Yandex stream manifest");
-      const signature = crypto.createHash("md5").update("XGRlBW9FXlekgbPrRHuSiA" + pathValue.replace(/^\\//, "") + salt).digest("hex");
+      const signature = crypto.createHash("md5").update("XGRlBW9FXlekgbPrRHuSiA" + pathValue.replace(/^\//, "") + salt).digest("hex");
       return { ok: true, url: `https://${host}/get-mp3/${signature}/${timestamp}${pathValue}` };
     } catch (error) {
       console.error("[LUMEN player]", error);
