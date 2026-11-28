@@ -1,0 +1,78 @@
+import { useEffect, useMemo, useState } from "react";
+import { Apple, Search, House, Compass, Library, ListMusic, Heart, Clock3, Settings, Play, Pause, SkipBack, SkipForward, Volume2, MoreHorizontal, Plus, ChevronRight, Radio, Sparkles, Disc3, Music2, X, ShieldCheck, Headphones, Sun, Moon, Shuffle, Repeat, Airplay, SlidersHorizontal } from "lucide-react";
+
+type Track = { title: string; artist: string; album: string; time: string; cover: string };
+const tracks: Track[] = [
+  { title: "Midnight City", artist: "M83", album: "Hurry Up, We're Dreaming", time: "4:03", cover: "cover-a" },
+  { title: "The Less I Know The Better", artist: "Tame Impala", album: "Currents", time: "3:36", cover: "cover-b" },
+  { title: "Intro", artist: "The xx", album: "xx", time: "2:07", cover: "cover-c" },
+  { title: "A Moment Apart", artist: "ODESZA", album: "A Moment Apart", time: "3:54", cover: "cover-d" },
+  { title: "Sunset Lover", artist: "Petit Biscuit", album: "Presence", time: "3:57", cover: "cover-e" }
+];
+const mainNav = [{ label: "Слушать", icon: House }, { label: "Обзор", icon: Compass }, { label: "Радио", icon: Radio }];
+const libraryNav = [{ label: "Недавно добавленные", icon: Clock3 }, { label: "Исполнители", icon: Headphones }, { label: "Альбомы", icon: Disc3 }, { label: "Песни", icon: Music2 }, { label: "Плейлисты", icon: ListMusic }];
+const mixes = [
+  { name: "Избранное", detail: "Треки, которые тебе нравятся", cover: "mix-love" },
+  { name: "Ночной город", detail: "Электроника • 42 трека", cover: "mix-night" },
+  { name: "Новая энергия", detail: "Инди и альтернативная музыка", cover: "mix-energy" },
+  { name: "Тихий фокус", detail: "Музыка для концентрации", cover: "mix-focus" }
+];
+
+export default function App() {
+  const [active, setActive] = useState("Слушать");
+  const [playing, setPlaying] = useState(false);
+  const [current, setCurrent] = useState(0);
+  const [query, setQuery] = useState("");
+  const [showConnect, setShowConnect] = useState(false);
+  const [token, setToken] = useState("");
+  const [connected, setConnected] = useState(false);
+  const [message, setMessage] = useState("");
+  const [volume, setVolume] = useState(68);
+  const [theme, setTheme] = useState<"light" | "dark">(() => { try { return (localStorage.getItem("lumen-theme") as "light" | "dark") || "light"; } catch { return "light"; } });
+  const [liked, setLiked] = useState<number[]>([1, 4]);
+  useEffect(() => { window.lumen?.hasToken().then(setConnected).catch(() => {}); }, []);
+  useEffect(() => { try { localStorage.setItem("lumen-theme", theme); } catch {} }, [theme]);
+  const playTrack = (index: number) => { setCurrent(index); setPlaying(true); };
+  const saveToken = async () => {
+    if (!token.trim()) { setMessage("Вставь токен, чтобы продолжить."); return; }
+    if (!window.lumen) { setMessage("Хранилище доступно в установленной Windows-версии."); return; }
+    const result = await window.lumen.saveToken(token);
+    setMessage(result.ok ? "Токен сохранён локально. Проверка подключения появится после интеграции API." : (result.error || "Не удалось сохранить токен."));
+    if (result.ok) { setConnected(true); setToken(""); }
+  };
+  const filtered = useMemo(() => tracks.filter(t => (t.title + t.artist + t.album).toLowerCase().includes(query.toLowerCase())), [query]);
+  const activeTrack = tracks[current];
+  const toggleLike = (index: number) => setLiked(old => old.includes(index) ? old.filter(x => x !== index) : [...old, index]);
+
+  return <div className={`app-shell theme-${theme}`}>
+    <aside className="sidebar">
+      <div className="window-controls"><span>YOUR MUSIC SPACE</span></div>
+      <button className="brand" onClick={() => setActive("Слушать")}><span className="brand-mark"><Apple size={19} fill="currentColor"/></span><span className="brand-name">LUMEN</span></button>
+      <label className="search-box"><Search size={15}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Поиск"/><kbd>⌘ F</kbd></label>
+      <div className="side-label">APPLE MUSIC</div>
+      <nav className="side-nav">{mainNav.map(item => <button key={item.label} className={active === item.label ? "active" : ""} onClick={() => setActive(item.label)}><item.icon size={17}/><span>{item.label}</span></button>)}</nav>
+      <div className="side-label library-label">МЕДИАТЕКА</div>
+      <nav className="side-nav library-nav">{libraryNav.map(item => <button key={item.label} className={active === item.label ? "active" : ""} onClick={() => setActive(item.label)}><item.icon size={16}/><span>{item.label}</span></button>)}</nav>
+      <div className="side-playlists-head"><span>ПЛЕЙЛИСТЫ</span><button onClick={() => setMessage("Создание плейлистов подключим вместе с API.")}><Plus size={15}/></button></div>
+      <div className="side-playlists"><button onClick={() => setActive("Плейлисты")}><span className="mini-art mini-one"/><span>На повторе</span></button><button onClick={() => setActive("Плейлисты")}><span className="mini-art mini-two"/><span>Для фокуса</span></button><button onClick={() => setActive("Плейлисты")}><span className="mini-art mini-three"/><span>Открытия недели</span></button></div>
+      <div className="sidebar-bottom"><div className="account-status"><span className={`status-dot ${connected ? "connected" : ""}`}/><div><b>{connected ? "Яндекс подключён" : "Яндекс Музыка"}</b><span>{connected ? "Токен сохранён" : "Подключи аккаунт"}</span></div></div><button className="settings-link" onClick={() => setShowConnect(true)}><Settings size={16}/> Аккаунт и настройки</button></div>
+    </aside>
+
+    <main className="main-panel">
+      <header className="toolbar"><div/><div className="toolbar-center"><span className="toolbar-title">LUMEN</span><span className="toolbar-separator">/</span><span>{active}</span></div><div className="toolbar-actions"><button className="theme-toggle" onClick={() => setTheme(theme === "light" ? "dark" : "light")} title={theme === "light" ? "Тёмная тема" : "Светлая тема"}>{theme === "light" ? <Moon size={16}/> : <Sun size={16}/>}</button><button className="account-button" onClick={() => setShowConnect(true)}><span className="account-avatar">L</span><ChevronRight size={13}/></button></div></header>
+      <div className="content-scroll">
+        <section className="page-intro"><div><div className="eyebrow">ТВОЯ МУЗЫКА — ТВОЙ МИР</div><h1>{active}</h1><p>Музыка для каждого момента.</p></div><div className="intro-actions"><button className="round-tool"><SlidersHorizontal size={17}/></button><button className="round-tool"><MoreHorizontal size={18}/></button></div></section>
+        <section className="featured"><div className="featured-copy"><div className="feature-kicker"><Sparkles size={13}/> ПОДБОРКА ДЛЯ ТЕБЯ</div><h2>Звучание<br/><em>твоего дня.</em></h2><p>Открой музыку, которая подходит именно этому моменту.</p><button className="feature-play" onClick={() => playTrack(0)}><Play size={14} fill="currentColor"/> Слушать</button></div><div className="featured-art"><div className="art-glow"/><div className="art-disc"><div className="disc-label"><AudioMark/></div></div><div className="art-ribbon">LUMEN <span>SELECTION</span></div></div><div className="feature-caption">LUMEN MIX <span>•</span> 2026</div></section>
+        <section className="content-section"><div className="section-title-row"><div><h2>Станции и подборки</h2><p>Музыка под настроение</p></div><button className="see-all" onClick={() => setActive("Обзор")}>Все <ChevronRight size={14}/></button></div><div className="mix-grid">{mixes.map((mix, i) => <button className="mix-card" key={mix.name} onClick={() => setActive(i === 0 ? "Любимое" : "Обзор")}><span className={`mix-art ${mix.cover}`}><span className="mix-art-symbol">{i===0?<Heart size={27}/>:i===1?<Disc3 size={29}/>:i===2?<AudioMark/>:<Headphones size={28}/>}</span></span><b>{mix.name}</b><span>{mix.detail}</span></button>)}</div></section>
+        <section className="content-section songs-section"><div className="section-title-row"><div><h2>Недавно прослушано</h2><p>Продолжи с того места, где остановился</p></div><button className="see-all" onClick={() => setActive("Недавно добавленные")}>Показать всё <ChevronRight size={14}/></button></div><div className="songs-table"><div className="songs-head"><span>#</span><span>НАЗВАНИЕ</span><span>АЛЬБОМ</span><span><Clock3 size={14}/></span><span/></div>{filtered.map(track => { const index = tracks.indexOf(track); return <div className={`song-row ${current === index && playing ? "is-playing" : ""}`} key={track.title}><button className="song-index" onClick={() => playTrack(index)}>{current === index && playing ? <span className="playing-bars">▮▮</span> : String(index+1).padStart(2,"0")}</button><button className="song-main" onClick={() => playTrack(index)}><span className={`song-cover ${track.cover}`}><Music2 size={16}/></span><span><b>{track.title}</b><small>{track.artist}</small></span></button><span className="song-album">{track.album}</span><span className="song-time">{track.time}</span><div className="song-actions"><button onClick={() => toggleLike(index)} className={liked.includes(index) ? "liked" : ""}><Heart size={15} fill={liked.includes(index) ? "currentColor" : "none"}/></button><button><MoreHorizontal size={17}/></button></div></div>; })}{filtered.length === 0 && <div className="empty-state">Ничего не найдено. Попробуй другой запрос.</div>}</div></section>
+        <footer className="footer-note">LUMEN <span>•</span> YOUR MUSIC, BEAUTIFULLY ARRANGED</footer>
+      </div>
+    </main>
+
+    <footer className="player-bar"><div className="player-track"><div className={`player-cover ${activeTrack.cover}`}><Music2 size={18}/></div><div className="player-meta"><b>{activeTrack.title}</b><span>{activeTrack.artist}</span></div><button className={`player-like ${liked.includes(current) ? "liked" : ""}`} onClick={() => toggleLike(current)}><Heart size={17} fill={liked.includes(current) ? "currentColor" : "none"}/></button></div><div className="player-middle"><div className="transport"><button><Shuffle size={16}/></button><button onClick={() => playTrack((current + tracks.length - 1) % tracks.length)}><SkipBack size={18} fill="currentColor"/></button><button className="transport-play" onClick={() => setPlaying(!playing)}>{playing ? <Pause size={17} fill="currentColor"/> : <Play size={17} fill="currentColor"/>}</button><button onClick={() => playTrack((current + 1) % tracks.length)}><SkipForward size={18} fill="currentColor"/></button><button><Repeat size={16}/></button></div><div className="player-progress"><span>1:24</span><div className="progress-line"><i/></div><span>{activeTrack.time}</span></div></div><div className="player-extras"><button><Airplay size={17}/></button><button><ListMusic size={17}/></button><Volume2 size={16}/><input aria-label="Громкость" type="range" min="0" max="100" value={volume} onChange={e=>setVolume(Number(e.target.value))}/></div></footer>
+
+    {showConnect && <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowConnect(false)}}><div className="connect-modal"><div className="modal-head"><div><div className="eyebrow">АККАУНТ И ИНТЕГРАЦИЯ</div><h2>Подключить Яндекс Музыку</h2></div><button className="close-button" onClick={()=>setShowConnect(false)}><X size={18}/></button></div><p className="modal-copy">Токен будет сохранён в защищённом хранилище Windows. Не вставляй его в публичные чаты и не отправляй в репозиторий.</p><label className="field-label" htmlFor="token">Токен Яндекс Музыки</label><textarea id="token" value={token} onChange={e=>setToken(e.target.value)} placeholder="Вставь токен здесь…" rows={3}/><div className="modal-foot"><span className="secure-note"><ShieldCheck size={14}/> Локальное шифрование</span><button className="feature-play" onClick={saveToken}>Сохранить токен</button></div>{message && <div className="inline-message">{message}</div>}<div className="api-note">Сейчас готов интерфейс безопасного хранения. Проверка токена и загрузка реальной медиатеки — следующий этап интеграции API.</div></div></div>}
+    {message && !showConnect && <button className="toast" onClick={()=>setMessage("")}>{message}<X size={14}/></button>}
+  </div>;
+}
+function AudioMark() { return <span className="audio-mark"><i/><i/><i/><i/><i/></span>; }
