@@ -25,7 +25,7 @@ export default function App() {
   const [playbackError, setPlaybackError] = useState("");
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const audioRef = useRef<HTMLAudioElement | null>(null);\n  const playRequestRef = useRef(0);\n  const queueRef = useRef<Track[]>(tracks);\n  const currentRef = useRef(0);\n  const repeatRef = useRef(false);\n  const shuffleRef = useRef(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);\n  const playRequestRef = useRef(0);\n  const queueRef = useRef<Track[]>(demoTracks);\n  const currentRef = useRef(0);\n  const repeatRef = useRef(false);\n  const shuffleRef = useRef(false);
   const [current, setCurrent] = useState(0);
   const [showNowPlaying, setShowNowPlaying] = useState(false);
   const [showQueue, setShowQueue] = useState(true);
