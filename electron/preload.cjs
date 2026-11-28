@@ -1,6 +1,8 @@
 const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("lumen", {
   saveToken: (token) => ipcRenderer.invoke("auth:save-token", token),
+  validateToken: () => ipcRenderer.invoke("auth:validate-token"),
+  openTokenHelp: () => ipcRenderer.invoke("auth:open-token-help"),
   hasToken: () => ipcRenderer.invoke("auth:has-token"),
   clearToken: () => ipcRenderer.invoke("auth:clear-token")
 });
