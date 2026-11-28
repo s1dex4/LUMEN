@@ -181,6 +181,42 @@ app.whenReady().then(() => {
       return { ok: false, error: "Не удалось загрузить медиатеку. Попробуй обновить её позже." };
     }
   });
+  ipcMain.handle("catalog:get-entity", async (_event, kind, id) => {
+    if (!["playlist", "album", "artist"].includes(kind) || !/^\\d+$/.test(String(id))) return { ok: false, error: "Некорректный запрос." };
+    if (!fs.existsSync(tokenPath())) return { ok: false, error: "Сначала подключи Яндекс Музыку." };
+    try {
+      const token = safeStorage.decryptString(fs.readFileSync(tokenPath()));
+      let response;
+      let result;
+      if (kind === "playlist") {
+        const status = await yandexRequest(token, "/account/status");
+        const uid = status?.result?.account?.uid;
+        if (!uid) throw new Error("Missing account uid");
+        response = await yandexRequest(token, `/users/${uid}/playlists/${id}`);
+        result = response?.result || {};
+      } else if (kind === "album") {
+        response = await yandexRequest(token, `/albums/${id}/with-tracks`);
+        result = response?.result || {};
+      } else {
+        response = await yandexRequest(token, `/artists/${id}/tracks?page=0&pageSize=50`);
+        result = response?.result || {};
+      }
+      let rawTracks = [];
+      if (kind === "playlist") rawTracks = (result.tracks || []).map(item => item.track || item).filter(Boolean);
+      else if (kind === "album") rawTracks = (result.volumes || []).flat().map(item => item.track || item).filter(Boolean);
+      else rawTracks = result.tracks || [];
+      const tracks = rawTracks.map(normalizeYandexTrack);
+      const coverUri = result.coverUri || result.ogImage || result.cover?.uri || "";
+      const cover = coverUri ? (coverUri.startsWith("http") ? coverUri : `https://${coverUri}`).replace("%%", "600x600") : "";
+      const title = kind === "artist" ? (result.artist?.name || result.name || "Исполнитель") : (result.title || "Без названия");
+      const subtitle = kind === "playlist" ? `${tracks.length} треков` : kind === "album" ? (result.artists || []).map(item => item.name).filter(Boolean).join(", ") : "Популярные треки";
+      return { ok: true, kind, id: String(id), title, subtitle, cover, tracks };
+    } catch (error) {
+      console.error("[LUMEN catalog entity]", error);
+      if (error.status === 401 || error.status === 403) return { ok: false, error: "Яндекс отклонил запрос. Переподключи аккаунт." };
+      return { ok: false, error: "Не удалось открыть страницу. Попробуй ещё раз." };
+    }
+  });
   ipcMain.handle("catalog:search", async (_event, query) => {
     const text = typeof query === "string" ? query.trim().slice(0, 100) : "";
     if (text.length < 2) return { ok: true, tracks: [] };
