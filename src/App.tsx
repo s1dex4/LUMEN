@@ -26,19 +26,28 @@ export default function App() {
   const [showConnect, setShowConnect] = useState(false);
   const [token, setToken] = useState("");
   const [connected, setConnected] = useState(false);
+  const [accountLogin, setAccountLogin] = useState("");
   const [message, setMessage] = useState("");
   const [volume, setVolume] = useState(68);
   const [theme, setTheme] = useState<"light" | "dark">(() => { try { return (localStorage.getItem("lumen-theme") as "light" | "dark") || "light"; } catch { return "light"; } });
   const [liked, setLiked] = useState<number[]>([1, 4]);
-  useEffect(() => { window.lumen?.hasToken().then(setConnected).catch(() => {}); }, []);
+  useEffect(() => {
+    window.lumen?.hasToken().then(async exists => {
+      if (!exists) return;
+      const result = await window.lumen?.validateToken();
+      setConnected(Boolean(result?.ok));
+      if (result?.ok && result.account?.login) setAccountLogin(result.account.login);
+      if (result && !result.ok) setMessage(result.error || "Токен нужно проверить.");
+    }).catch(() => {});
+  }, []);
   useEffect(() => { try { localStorage.setItem("lumen-theme", theme); } catch {} }, [theme]);
   const playTrack = (index: number) => { setCurrent(index); setPlaying(true); };
   const saveToken = async () => {
     if (!token.trim()) { setMessage("Вставь токен, чтобы продолжить."); return; }
     if (!window.lumen) { setMessage("Хранилище доступно в установленной Windows-версии."); return; }
     const result = await window.lumen.saveToken(token);
-    setMessage(result.ok ? "Токен сохранён локально. Проверка подключения появится после интеграции API." : (result.error || "Не удалось сохранить токен."));
-    if (result.ok) { setConnected(true); setToken(""); }
+    setMessage(result.ok ? `Аккаунт подключён: ${result.account?.login || "Яндекс Музыка"}. Токен сохранён в защищённом хранилище.` : (result.error || "Не удалось проверить токен."));
+    if (result.ok) { setConnected(true); setAccountLogin(result.account?.login || ""); setToken(""); }
   };
   const filtered = useMemo(() => tracks.filter(t => (t.title + t.artist + t.album).toLowerCase().includes(query.toLowerCase())), [query]);
   const activeTrack = tracks[current];
@@ -55,7 +64,7 @@ export default function App() {
       <nav className="side-nav library-nav">{libraryNav.map(item => <button key={item.label} className={active === item.label ? "active" : ""} onClick={() => setActive(item.label)}><item.icon size={16}/><span>{item.label}</span></button>)}</nav>
       <div className="side-playlists-head"><span>ПЛЕЙЛИСТЫ</span><button onClick={() => setMessage("Создание плейлистов подключим вместе с API.")}><Plus size={15}/></button></div>
       <div className="side-playlists"><button onClick={() => setActive("Плейлисты")}><span className="mini-art mini-one"/><span>На повторе</span></button><button onClick={() => setActive("Плейлисты")}><span className="mini-art mini-two"/><span>Для фокуса</span></button><button onClick={() => setActive("Плейлисты")}><span className="mini-art mini-three"/><span>Открытия недели</span></button></div>
-      <div className="sidebar-bottom"><div className="account-status"><span className={`status-dot ${connected ? "connected" : ""}`}/><div><b>{connected ? "Яндекс подключён" : "Яндекс Музыка"}</b><span>{connected ? "Токен сохранён" : "Подключи аккаунт"}</span></div></div><button className="settings-link" onClick={() => setShowConnect(true)}><Settings size={16}/> Аккаунт и настройки</button></div>
+      <div className="sidebar-bottom"><div className="account-status"><span className={`status-dot ${connected ? "connected" : ""}`}/><div><b>{connected ? (accountLogin || "Яндекс подключён") : "Яндекс Музыка"}</b><span>{connected ? "Токен сохранён" : "Подключи аккаунт"}</span></div></div><button className="settings-link" onClick={() => setShowConnect(true)}><Settings size={16}/> Аккаунт и настройки</button></div>
     </aside>
 
     <main className="main-panel">
@@ -71,7 +80,7 @@ export default function App() {
 
     <footer className="player-bar"><div className="player-track"><div className={`player-cover ${activeTrack.cover}`}><Music2 size={18}/></div><div className="player-meta"><b>{activeTrack.title}</b><span>{activeTrack.artist}</span></div><button className={`player-like ${liked.includes(current) ? "liked" : ""}`} onClick={() => toggleLike(current)}><Heart size={17} fill={liked.includes(current) ? "currentColor" : "none"}/></button></div><div className="player-middle"><div className="transport"><button><Shuffle size={16}/></button><button onClick={() => playTrack((current + tracks.length - 1) % tracks.length)}><SkipBack size={18} fill="currentColor"/></button><button className="transport-play" onClick={() => setPlaying(!playing)}>{playing ? <Pause size={17} fill="currentColor"/> : <Play size={17} fill="currentColor"/>}</button><button onClick={() => playTrack((current + 1) % tracks.length)}><SkipForward size={18} fill="currentColor"/></button><button><Repeat size={16}/></button></div><div className="player-progress"><span>1:24</span><div className="progress-line"><i/></div><span>{activeTrack.time}</span></div></div><div className="player-extras"><button><Airplay size={17}/></button><button><ListMusic size={17}/></button><Volume2 size={16}/><input aria-label="Громкость" type="range" min="0" max="100" value={volume} onChange={e=>setVolume(Number(e.target.value))}/></div></footer>
 
-    {showConnect && <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowConnect(false)}}><div className="connect-modal"><div className="modal-head"><div><div className="eyebrow">АККАУНТ И ИНТЕГРАЦИЯ</div><h2>Подключить Яндекс Музыку</h2></div><button className="close-button" onClick={()=>setShowConnect(false)}><X size={18}/></button></div><p className="modal-copy">Токен будет сохранён в защищённом хранилище Windows. Не вставляй его в публичные чаты и не отправляй в репозиторий.</p><label className="field-label" htmlFor="token">Токен Яндекс Музыки</label><textarea id="token" value={token} onChange={e=>setToken(e.target.value)} placeholder="Вставь токен здесь…" rows={3}/><div className="modal-foot"><span className="secure-note"><ShieldCheck size={14}/> Локальное шифрование</span><button className="feature-play" onClick={saveToken}>Сохранить токен</button></div>{message && <div className="inline-message">{message}</div>}<div className="api-note">Сейчас готов интерфейс безопасного хранения. Проверка токена и загрузка реальной медиатеки — следующий этап интеграции API.</div></div></div>}
+    {showConnect && <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowConnect(false)}}><div className="connect-modal"><div className="modal-head"><div><div className="eyebrow">АККАУНТ И ИНТЕГРАЦИЯ</div><h2>Подключить Яндекс Музыку</h2></div><button className="close-button" onClick={()=>setShowConnect(false)}><X size={18}/></button></div><p className="modal-copy">Токен будет сохранён в защищённом хранилище Windows. Не вставляй его в публичные чаты и не отправляй в репозиторий.</p><label className="field-label" htmlFor="token">Токен Яндекс Музыки</label><textarea id="token" value={token} onChange={e=>setToken(e.target.value)} placeholder="Вставь токен здесь…" rows={3}/><div className="modal-foot"><button className="see-all" onClick={() => window.lumen?.openTokenHelp()}>Как получить токен ↗</button><span className="secure-note"><ShieldCheck size={14}/> Локальное шифрование</span><button className="feature-play" onClick={saveToken}>Проверить и подключить</button></div>{message && <div className="inline-message">{message}</div>}<div className="api-note">Токен проверяется напрямую через API Яндекс Музыки и сохраняется только после успешной проверки. Никогда не отправляй его другим людям.</div></div></div>}
     {message && !showConnect && <button className="toast" onClick={()=>setMessage("")}>{message}<X size={14}/></button>}
   </div>;
 }
