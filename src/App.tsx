@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Apple, Search, House, Compass, Library, ListMusic, Heart, Clock3, Settings, Play, Pause, SkipBack, SkipForward, Volume2, MoreHorizontal, Plus, ChevronRight, Radio, Sparkles, Disc3, Music2, X, ShieldCheck, Headphones, Sun, Moon, Shuffle, Repeat, Airplay, SlidersHorizontal, Minimize2 } from "lucide-react";
+import { Apple, Search, House, Compass, Library, ListMusic, Heart, Clock3, Settings, Play, Pause, SkipBack, SkipForward, Volume2, MoreHorizontal, Plus, ChevronRight, Radio, Sparkles, Disc3, Music2, X, ShieldCheck, Headphones, Sun, Moon, Shuffle, Repeat, Airplay, SlidersHorizontal, Minimize2, ChevronUp, ChevronDown, XCircle } from "lucide-react";
 
 type Track = { id?: string; title: string; artist: string; album: string; albumId?: string; artistId?: string; time: string; cover: string; durationMs?: number };
 const demoTracks: Track[] = [
@@ -166,6 +166,22 @@ export default function App() {
     const next = direction === -1 ? (current + tracks.length - 1) % tracks.length : shuffle && tracks.length > 1 ? (current + 1 + Math.floor(Math.random() * (tracks.length - 1))) % tracks.length : (current + 1) % tracks.length;
     playTrack(next, tracks[next], tracks);
   };
+  const moveQueueTrack = (from: number, to: number) => {
+    if (from <= current || to <= current || from >= tracks.length || to >= tracks.length || from === to) return;
+    setTracks(old => {
+      const next = [...old];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      return next;
+    });
+    if (current === from) setCurrent(to);
+    else if (from < current && to >= current) setCurrent(value => value - 1);
+    else if (from > current && to <= current) setCurrent(value => value + 1);
+  };
+  const removeQueueTrack = (index: number) => {
+    if (index <= current || index >= tracks.length) return;
+    setTracks(old => old.filter((_, itemIndex) => itemIndex !== index));
+  };
   const togglePlayback = async () => {
     const audio = audioRef.current;
     if (!audio || !audio.src) {
@@ -249,7 +265,7 @@ export default function App() {
             <div className="now-transport"><button className={shuffle ? "control-active" : ""} onClick={()=>setShuffle(v=>!v)}><Shuffle size={19}/></button><button onClick={()=>playAdjacent(-1)}><SkipBack size={25} fill="currentColor"/></button><button className="now-play" onClick={togglePlayback} disabled={playbackLoading}>{playbackLoading?<span className="player-spinner"/>:playing?<Pause size={25} fill="currentColor"/>:<Play size={25} fill="currentColor"/>}</button><button onClick={()=>playAdjacent(1)}><SkipForward size={25} fill="currentColor"/></button><button className={repeat ? "control-active" : ""} onClick={()=>setRepeat(v=>!v)}><Repeat size={19}/></button></div>
           </div>
         </section>
-        {showQueue && <aside className="now-queue"><div className="queue-heading"><div><div className="eyebrow">СЛЕДУЮЩИЕ</div><h3>Очередь</h3></div><span>{tracks.length} треков</span></div><div className="queue-list">{tracks.map((track,index)=><button key={`${track.id || track.title}-${index}`} className={`queue-row ${index===current ? "selected" : ""}`} onClick={()=>playTrack(index,track,tracks)}><span className="queue-number">{index===current && playing ? "♫" : String(index+1).padStart(2,"0")}</span><span className="queue-art" style={track.cover.startsWith("http") ? {backgroundImage:`url(${track.cover})`} : undefined}>{track.cover.startsWith("http") ? null : <Music2 size={14}/>}</span><span className="queue-meta"><b>{track.title}</b><small>{track.artist}</small></span><small className="queue-time">{track.time}</small></button>)}{!tracks.length && <div className="empty-state">Очередь пока пуста</div>}</div></aside>}
+        {showQueue && <aside className="now-queue"><div className="queue-heading"><div><div className="eyebrow">СЛЕДУЮЩИЕ</div><h3>Очередь</h3></div><span>{tracks.length} треков</span></div><div className="queue-list">{tracks.map((track,index)=><div key={`${track.id || track.title}-${index}`} className="queue-row-wrap"><button className={`queue-row ${index===current ? "selected" : ""}`} onClick={()=>playTrack(index,track,tracks)}><span className="queue-number">{index===current && playing ? "♫" : String(index+1).padStart(2,"0")}</span><span className="queue-art" style={track.cover.startsWith("http") ? {backgroundImage:`url(${track.cover})`} : undefined}>{track.cover.startsWith("http") ? null : <Music2 size={14}/>}</span><span className="queue-meta"><b>{track.title}</b><small>{index===current ? "Сейчас играет" : track.artist}</small></span><small className="queue-time">{track.time}</small></button>{index>current && <div className="queue-row-tools"><button disabled={index===current+1} title="Переместить выше" onClick={()=>moveQueueTrack(index,index-1)}><ChevronUp size={14}/></button><button disabled={index===tracks.length-1} title="Переместить ниже" onClick={()=>moveQueueTrack(index,index+1)}><ChevronDown size={14}/></button><button title="Убрать из очереди" onClick={()=>removeQueueTrack(index)}><XCircle size={14}/></button></div>}</div>)}{!tracks.length && <div className="empty-state">Очередь пока пуста</div>}</div></aside>}
       </div>
     </div>}
     {showConnect && <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowConnect(false)}}><div className="connect-modal"><div className="modal-head"><div><div className="eyebrow">АККАУНТ И ИНТЕГРАЦИЯ</div><h2>Подключить Яндекс Музыку</h2></div><button className="close-button" onClick={()=>setShowConnect(false)}><X size={18}/></button></div><p className="modal-copy">Токен будет сохранён в защищённом хранилище Windows. Не вставляй его в публичные чаты и не отправляй в репозиторий.</p><label className="field-label" htmlFor="token">Токен Яндекс Музыки</label><textarea id="token" value={token} onChange={e=>setToken(e.target.value)} placeholder="Вставь токен здесь…" rows={3}/><div className="modal-foot"><button className="see-all" onClick={() => window.lumen?.openTokenHelp()}>Как получить токен ↗</button><span className="secure-note"><ShieldCheck size={14}/> Локальное шифрование</span><button className="feature-play" onClick={saveToken}>Проверить и подключить</button></div>{message && <div className="inline-message">{message}</div>}<div className="api-note">Токен проверяется напрямую через API Яндекс Музыки и сохраняется только после успешной проверки. Никогда не отправляй его другим людям.</div></div></div>}
