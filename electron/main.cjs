@@ -181,6 +181,24 @@ app.whenReady().then(() => {
       return { ok: false, error: "Не удалось загрузить медиатеку. Попробуй обновить её позже." };
     }
   });
+  ipcMain.handle("catalog:search", async (_event, query) => {
+    const text = typeof query === "string" ? query.trim().slice(0, 100) : "";
+    if (text.length < 2) return { ok: true, tracks: [] };
+    if (!fs.existsSync(tokenPath())) return { ok: false, error: "Сначала подключи Яндекс Музыку." };
+    try {
+      const token = safeStorage.decryptString(fs.readFileSync(tokenPath()));
+      const response = await yandexRequest(token, "/search?text=" + encodeURIComponent(text) + "&type=all&page=0");
+      const result = response?.result || {};
+      const tracks = (result.tracks?.results || []).slice(0, 30).map(normalizeYandexTrack);
+      const artists = (result.artists?.results || []).slice(0, 8).map(item => ({ id: String(item.id), name: item.name || "Исполнитель", cover: item.cover?.uri ? ("https://" + item.cover.uri).replace("%%", "300x300") : "" }));
+      const albums = (result.albums?.results || []).slice(0, 8).map(item => ({ id: String(item.id), title: item.title || "Альбом", artist: (item.artists || []).map(artist => artist.name).filter(Boolean).join(", "), cover: item.coverUri ? ("https://" + item.coverUri).replace("%%", "300x300") : "" }));
+      return { ok: true, tracks, artists, albums };
+    } catch (error) {
+      console.error("[LUMEN search]", error);
+      if (error.status === 401 || error.status === 403) return { ok: false, error: "Сессия Яндекса истекла. Переподключи аккаунт." };
+      return { ok: false, error: "Не удалось выполнить поиск. Попробуй ещё раз." };
+    }
+  });
   ipcMain.handle("player:get-stream-url", async (_event, trackId) => {
     if (!fs.existsSync(tokenPath())) return { ok: false, error: "Сначала подключи Яндекс Музыку." };
     if (!trackId || !/^\d+$/.test(String(trackId))) return { ok: false, error: "Некорректный ID трека." };
