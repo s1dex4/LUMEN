@@ -1,6 +1,7 @@
 const { app, BrowserWindow, ipcMain, safeStorage, dialog, shell } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
+const crypto = require("node:crypto");
 const { autoUpdater } = require("electron-updater");
 
 const isDev = !app.isPackaged;
@@ -178,6 +179,38 @@ app.whenReady().then(() => {
         return { ok: false, error: "Яндекс отклонил токен. Переподключи аккаунт." };
       }
       return { ok: false, error: "Не удалось загрузить медиатеку. Попробуй обновить её позже." };
+    }
+  });
+  ipcMain.handle("player:get-stream-url", async (_event, trackId) => {
+    if (!fs.existsSync(tokenPath())) return { ok: false, error: "Сначала подключи Яндекс Музыку." };
+    if (!trackId || !/^\\d+$/.test(String(trackId))) return { ok: false, error: "Некорректный ID трека." };
+    try {
+      const token = safeStorage.decryptString(fs.readFileSync(tokenPath()));
+      const infoResponse = await yandexRequest(token, `/tracks/${encodeURIComponent(trackId)}/download-info?can_use_streaming=true`);
+      const variants = Array.isArray(infoResponse?.result) ? infoResponse.result : [];
+      const variant = variants.filter(item => item.codec === "mp3" && item.downloadInfoUrl)
+        .sort((a, b) => Number(b.bitrateInKbps || 0) - Number(a.bitrateInKbps || 0))[0]
+        || variants.find(item => item.downloadInfoUrl);
+      if (!variant) return { ok: false, error: "Яндекс не предоставил поток для этого трека. Проверь подписку и доступность композиции." };
+
+      const xmlResponse = await fetch(variant.downloadInfoUrl, { signal: AbortSignal.timeout(15000) });
+      if (!xmlResponse.ok) throw new Error(`Download manifest HTTP ${xmlResponse.status}`);
+      const xml = await xmlResponse.text();
+      const readTag = (name) => {
+        const match = xml.match(new RegExp(`<${name}>([^<]+)</${name}>`));
+        return match?.[1]?.trim() || "";
+      };
+      const host = readTag("host");
+      const pathValue = readTag("path");
+      const timestamp = readTag("ts");
+      const salt = readTag("s");
+      if (!host || !pathValue || !timestamp || !salt) throw new Error("Invalid Yandex stream manifest");
+      const signature = crypto.createHash("md5").update("XGRlBW9FXlekgbPrRHuSiA" + pathValue.replace(/^\\//, "") + salt).digest("hex");
+      return { ok: true, url: `https://${host}/get-mp3/${signature}/${timestamp}${pathValue}` };
+    } catch (error) {
+      console.error("[LUMEN player]", error);
+      if (error.status === 401 || error.status === 403) return { ok: false, error: "Яндекс отклонил запрос. Переподключи аккаунт." };
+      return { ok: false, error: "Не удалось получить аудиопоток. Возможно, трек недоступен или нужна подписка." };
     }
   });
   ipcMain.handle("auth:has-token", async () => fs.existsSync(tokenPath()));
