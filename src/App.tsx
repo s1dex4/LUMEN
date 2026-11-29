@@ -376,6 +376,14 @@ export default function App() {
     }
   };
   useEffect(() => {
+    const unsubscribe = window.lumen?.onMediaCommand(command => {
+      if (command === "toggle") togglePlayback();
+      else if (command === "next") playAdjacent(1);
+      else if (command === "previous") playAdjacent(-1);
+    });
+    return () => unsubscribe?.();
+  }, [togglePlayback, playAdjacent]);
+  useEffect(() => {
     const audio = audioRef.current;
     if (audio) audio.volume = volume / 100;
     if (volume > 0) lastAudibleVolumeRef.current = volume;
@@ -390,9 +398,9 @@ export default function App() {
         return;
       }
       if (typing || event.altKey || (event.ctrlKey || event.metaKey)) return;
-      if (event.code === "Space" || event.code === "MediaPlayPause") { event.preventDefault(); togglePlayback(); }
-      else if (event.code === "MediaTrackNext" || event.key === "ArrowRight") { event.preventDefault(); playAdjacent(1); }
-      else if (event.code === "MediaTrackPrevious" || event.key === "ArrowLeft") { event.preventDefault(); playAdjacent(-1); }
+      if (event.code === "Space") { event.preventDefault(); togglePlayback(); }
+      else if (event.key === "ArrowRight") { event.preventDefault(); playAdjacent(1); }
+      else if (event.key === "ArrowLeft") { event.preventDefault(); playAdjacent(-1); }
       else if (event.key === "ArrowUp" || event.key === "+") { event.preventDefault(); setVolume(value => Math.min(100, value + 5)); }
       else if (event.key === "ArrowDown" || event.key === "-") { event.preventDefault(); setVolume(value => Math.max(0, value - 5)); }
       else if (event.key.toLowerCase() === "m") {
