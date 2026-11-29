@@ -145,6 +145,7 @@ export default function App() {
     return () => { cancelled = true; clearTimeout(timer); };
   }, [query]);
   const playTrack = async (index: number, trackOverride?: Track, queueOverride?: Track[]) => {
+    const requestId = ++playRequestRef.current;
     const queue = queueOverride || tracks;
     const track = trackOverride || queue[index];
     if (!track) return;
@@ -157,9 +158,12 @@ export default function App() {
     }
     if (queueOverride) setTracks(queue);
     setCurrent(index);
+    setCurrentTime(0);
+    setDuration(0);
     setPlaybackLoading(true);
     setPlaybackError("");
     const result = await window.lumen?.getStreamUrl(track.id);
+    if (requestId !== playRequestRef.current) return;
     setPlaybackLoading(false);
     if (!result?.ok || !result.url) {
       setPlaying(false);
@@ -174,9 +178,9 @@ export default function App() {
     audio.onended = () => {
       const latestQueue = queueRef.current;
       const latestIndex = currentRef.current;
+      if (repeatRef.current) { audio.currentTime = 0; audio.play().catch(() => setPlaying(false)); return; }
       if (!latestQueue.length || latestIndex >= latestQueue.length - 1) { setPlaying(false); return; }
-      if (repeat) { audio.currentTime = 0; audio.play().catch(() => setPlaying(false)); return; }
-      const next = shuffle && latestQueue.length > 1 ? (latestIndex + 1 + Math.floor(Math.random() * (latestQueue.length - 1))) % latestQueue.length : latestIndex + 1;
+      const next = shuffleRef.current && latestQueue.length > 1 ? (latestIndex + 1 + Math.floor(Math.random() * (latestQueue.length - 1))) % latestQueue.length : latestIndex + 1;
       playTrack(next, latestQueue[next], latestQueue);
     };
     audio.onerror = () => {
@@ -188,6 +192,7 @@ export default function App() {
       setPlaying(true);
       setRecentTracks(old => [track, ...old.filter(item => item.id ? item.id !== track.id : !(item.title === track.title && item.artist === track.artist))].slice(0, 50));
     } catch (error) {
+      if (requestId !== playRequestRef.current) return;
       console.error("[LUMEN playback]", error);
       setPlaying(false);
       setPlaybackError("Браузерный аудиодвижок не смог запустить этот поток.");
@@ -245,6 +250,8 @@ export default function App() {
   }, [libraryTracks, recentTracks, tracks, liked]);
   const activeTrack = tracks[current] || demoTracks[0];
   useEffect(() => { if (audioRef.current) audioRef.current.volume = volume / 100; }, [volume]);
+  useEffect(() => { repeatRef.current = repeat; }, [repeat]);
+  useEffect(() => { shuffleRef.current = shuffle; }, [shuffle]);
   const toggleLike = (track: Track) => { const key = trackKey(track); setLiked(old => old.includes(key) ? old.filter(x => x !== key) : [...old, key]); };
   const playCollectionTrack = (collection: Track[], index: number) => { setTracks(collection); queueRef.current = collection; currentRef.current = index; playTrack(index, collection[index], collection); };
   const playAdjacent = (direction: -1 | 1) => {
