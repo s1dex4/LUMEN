@@ -13,6 +13,8 @@ contextBridge.exposeInMainWorld("lumen", {
   hasToken: () => ipcRenderer.invoke("auth:has-token"),
   clearToken: () => ipcRenderer.invoke("auth:clear-token"),
   updateTrayState: (state) => ipcRenderer.send("player:update-tray-state", state),
+  openMiniPlayer: () => ipcRenderer.invoke("mini-player:open"),
+  updateMiniPlayerState: (state) => ipcRenderer.send("mini-player:update-state", state),
   setDesktopPreferences: (preferences) => ipcRenderer.send("desktop:set-preferences", preferences),
   notifyTrack: (track) => ipcRenderer.send("desktop:notify-track", track),
   onMediaCommand: (callback) => {
