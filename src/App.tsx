@@ -12,6 +12,17 @@ const demoTracks: Track[] = [
 const mainNav = [{ label: "Слушать", icon: House }, { label: "Обзор", icon: Compass }, { label: "Радио", icon: Radio }];
 const libraryNav = [{ label: "История", icon: Clock3 }, { label: "Избранное", icon: Heart }, { label: "Исполнители", icon: Headphones }, { label: "Альбомы", icon: Disc3 }, { label: "Песни", icon: Music2 }, { label: "Плейлисты", icon: ListMusic }];
 const trackKey = (track: Track) => track.id || `${track.title}::${track.artist}::${track.album}`;
+const readSavedQueue = (): { tracks: Track[]; current: number } | null => {
+  try {
+    const saved = JSON.parse(localStorage.getItem("lumen-queue") || "null");
+    if (!Array.isArray(saved?.tracks)) return null;
+    const tracks = saved.tracks.filter((track: Track) => track && typeof track.id === "string" && track.id.length > 0);
+    if (!tracks.length) return null;
+    const current = Number.isInteger(saved.current) ? Math.max(0, Math.min(saved.current, tracks.length - 1)) : 0;
+    return { tracks, current };
+  } catch { return null; }
+};
+
 const mixes = [
   { name: "Избранное", detail: "Треки, которые тебе нравятся", cover: "mix-love" },
   { name: "Ночной город", detail: "Электроника • 42 трека", cover: "mix-night" },
@@ -29,11 +40,12 @@ export default function App() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const playRequestRef = useRef(0);
-  const queueRef = useRef<Track[]>(demoTracks);
-  const currentRef = useRef(0);
+  const initialQueue = useRef(readSavedQueue()).current;
+  const queueRef = useRef<Track[]>(initialQueue?.tracks || demoTracks);
+  const currentRef = useRef(initialQueue?.current || 0);
   const repeatRef = useRef(false);
   const shuffleRef = useRef(false);
-  const [current, setCurrent] = useState(0);
+  const [current, setCurrent] = useState(initialQueue?.current || 0);
   const [showNowPlaying, setShowNowPlaying] = useState(false);
   const [showQueue, setShowQueue] = useState(true);
   const [shuffle, setShuffle] = useState(false);
@@ -53,7 +65,7 @@ export default function App() {
   const [librarySort, setLibrarySort] = useState<"added"|"title"|"artist"|"album">("added");
   const [theme, setTheme] = useState<"light" | "dark">(() => { try { return (localStorage.getItem("lumen-theme") as "light" | "dark") || "light"; } catch { return "light"; } });
   const [liked, setLiked] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem("lumen-favorites") || "[]"); } catch { return []; } });
-  const [tracks, setTracks] = useState<Track[]>(demoTracks);
+  const [tracks, setTracks] = useState<Track[]>(initialQueue?.tracks || demoTracks);
   const [recentTracks, setRecentTracks] = useState<Track[]>(() => { try { return JSON.parse(localStorage.getItem("lumen-history") || "[]"); } catch { return []; } });
   const [playlists, setPlaylists] = useState<Array<{id:string;title:string;trackCount:number;cover:string}>>([]);
   const [entity, setEntity] = useState<{kind:"playlist"|"album"|"artist";id:string;title:string;subtitle:string;cover:string;tracks:Track[]}|null>(null);
@@ -70,13 +82,24 @@ export default function App() {
       setMessage(result.error || "Не удалось загрузить медиатеку.");
       return;
     }
-    setTracks(result.tracks?.length ? result.tracks : []);
+    const restoredQueue = readSavedQueue();
+    if (restoredQueue?.tracks.length) {
+      setTracks(restoredQueue.tracks);
+      queueRef.current = restoredQueue.tracks;
+      setCurrent(restoredQueue.current);
+      currentRef.current = restoredQueue.current;
+    } else {
+      const libraryTracks = result.tracks?.length ? result.tracks : [];
+      setTracks(libraryTracks);
+      queueRef.current = libraryTracks;
+      setCurrent(0);
+      currentRef.current = 0;
+    }
     setPlaylists(result.playlists || []);
 
     setAccountLogin(result.account?.login || accountLogin);
     setConnected(true);
     setLibraryLoaded(true);
-    if (result.tracks?.length) setCurrent(0);
   };
   useEffect(() => {
     window.lumen?.hasToken().then(async exists => {
@@ -93,6 +116,12 @@ export default function App() {
   useEffect(() => { try { localStorage.setItem("lumen-theme", theme); } catch {} }, [theme]);
   useEffect(() => { try { localStorage.setItem("lumen-history", JSON.stringify(recentTracks.slice(0, 50))); } catch {} }, [recentTracks]);
   useEffect(() => { try { localStorage.setItem("lumen-favorites", JSON.stringify(liked)); } catch {} }, [liked]);
+  useEffect(() => {
+    queueRef.current = tracks;
+    currentRef.current = current;
+    try { localStorage.setItem("lumen-queue", JSON.stringify({ tracks: tracks.slice(0, 500), current: Math.min(current, Math.max(0, tracks.length - 1)) })); } catch {}
+  }, [tracks, current]);
+
   useEffect(() => {
     if (query.trim().length < 2) { setSearchResults([]); setSearchArtists([]); setSearchAlbums([]); return; }
     let cancelled = false;
