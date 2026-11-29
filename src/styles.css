@@ -158,3 +158,12 @@
 .entity-album-chip>svg{color:var(--muted);flex-shrink:0}
 .entity-album-chip:hover{border-color:var(--accent)}
 @media(max-width:700px){.entity-hero{align-items:center;flex-direction:column;text-align:center;padding:22px}.entity-hero-art{width:170px;height:170px;flex-basis:170px}.entity-meta-line,.entity-hero-actions{justify-content:center}.entity-hero-copy h2{font-size:29px}.entity-album-strip{display:grid;grid-template-columns:1fr 1fr}.entity-album-chip{max-width:none;min-width:0}}
+
+
+/* Search controls for the personal catalog */
+.catalog-filter{height:38px;max-width:430px;display:flex;align-items:center;gap:9px;margin:0 0 20px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--muted)}
+.catalog-filter:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 12%,transparent)}
+.catalog-filter input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:11px}
+.catalog-filter input::placeholder{color:var(--muted)}
+.catalog-filter button{display:grid;place-items:center;flex:0 0 22px;width:22px;height:22px;border:0;border-radius:50%;background:var(--surface-soft);color:var(--muted)}
+.catalog-filter button:hover{color:var(--text)}
