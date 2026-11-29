@@ -311,3 +311,12 @@
 .settings-secondary:hover,.settings-choice:hover{border-color:var(--accent)}
 .settings-footer{display:flex;justify-content:space-between;margin-top:22px;padding:14px 3px;color:var(--muted);font-size:9px;letter-spacing:.7px}
 @media(max-width:760px){.settings-grid{grid-template-columns:1fr}.settings-account{grid-column:auto}.settings-card{padding:17px;gap:12px}.settings-card-icon{flex-basis:36px;width:36px;height:36px}.settings-footer{gap:10px;flex-wrap:wrap}}
+
+
+/* LUMEN 1.0 — history and favorites collection controls */
+.collection-toolbar{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.collection-toolbar button{display:inline-flex;align-items:center;gap:7px}
+.collection-toolbar button:disabled{opacity:.42;cursor:not-allowed}
+.collection-page .library-filter{margin:0 0 17px}
+.collection-page .section-title-row{align-items:center;gap:18px}
+@media(max-width:760px){.collection-page .section-title-row{align-items:flex-start;flex-direction:column}.collection-toolbar{justify-content:flex-start;width:100%}.collection-toolbar button{flex:1;justify-content:center}}
