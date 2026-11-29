@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld("lumen", {
   searchMusic: (query) => ipcRenderer.invoke("catalog:search", query),
   getCatalogEntity: (kind, id) => ipcRenderer.invoke("catalog:get-entity", kind, id),
   getStreamUrl: (trackId) => ipcRenderer.invoke("player:get-stream-url", trackId),
+  getLyrics: (trackId) => ipcRenderer.invoke("player:get-lyrics", trackId),
   getMyWave: (queueTrackId) => ipcRenderer.invoke("radio:get-my-wave", queueTrackId),
   radioFeedback: (feedback) => ipcRenderer.invoke("radio:feedback", feedback),
   setMyWaveSettings: (settings) => ipcRenderer.invoke("radio:set-my-wave-settings", settings),
