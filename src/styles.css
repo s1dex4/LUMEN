@@ -376,3 +376,13 @@
 .add-track-playlists>button b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
 .add-track-playlists>button small{font-size:10px;color:var(--muted)}
 .add-track-playlist-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:var(--accent-soft);color:var(--accent)}
+
+
+/* LUMEN playlist library tools and backup */
+.local-playlist-tools{position:absolute;top:8px;right:8px;display:flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:10px;background:var(--surface);opacity:0;transition:opacity .15s}
+.local-playlist-card:hover .local-playlist-tools,.local-playlist-tools:focus-within{opacity:1}
+.local-playlist-tools button{display:grid;place-items:center;width:27px;height:27px;border-radius:7px;background:transparent;color:var(--muted);cursor:pointer}
+.local-playlist-tools button:hover{background:var(--surface-2);color:var(--text)}
+.local-playlist-tools button:last-child:hover{color:#d34b55}
+.song-actions button:disabled{opacity:.25;cursor:not-allowed}
+@media(max-width:760px){.local-playlist-tools{opacity:1;top:5px;right:5px;gap:1px;padding:2px}.local-playlist-tools button{width:24px;height:24px}}
