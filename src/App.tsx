@@ -62,6 +62,7 @@ export default function App() {
   const [accountLogin, setAccountLogin] = useState("");
   const [message, setMessage] = useState("");
   const [volume, setVolume] = useState(68);
+  const lastAudibleVolumeRef = useRef(68);
   const [libraryFilter, setLibraryFilter] = useState("");
   const [catalogFilter, setCatalogFilter] = useState("");
   const [playlistFilter, setPlaylistFilter] = useState("");
@@ -324,18 +325,32 @@ export default function App() {
     }
   };
   useEffect(() => {
+    const audio = audioRef.current;
+    if (audio) audio.volume = volume / 100;
+    if (volume > 0) lastAudibleVolumeRef.current = volume;
+  }, [volume]);
+  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      const typing = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target?.isContentEditable;
+      const typing = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement || target?.isContentEditable;
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "f") {
         event.preventDefault();
         searchInputRef.current?.focus();
         return;
       }
-      if (typing) return;
-      if (event.code === "Space") { event.preventDefault(); togglePlayback(); }
-      else if (event.key === "ArrowRight") { event.preventDefault(); playAdjacent(1); }
-      else if (event.key === "ArrowLeft") { event.preventDefault(); playAdjacent(-1); }
+      if (typing || event.altKey || (event.ctrlKey || event.metaKey)) return;
+      if (event.code === "Space" || event.code === "MediaPlayPause") { event.preventDefault(); togglePlayback(); }
+      else if (event.code === "MediaTrackNext" || event.key === "ArrowRight") { event.preventDefault(); playAdjacent(1); }
+      else if (event.code === "MediaTrackPrevious" || event.key === "ArrowLeft") { event.preventDefault(); playAdjacent(-1); }
+      else if (event.key === "ArrowUp" || event.key === "+") { event.preventDefault(); setVolume(value => Math.min(100, value + 5)); }
+      else if (event.key === "ArrowDown" || event.key === "-") { event.preventDefault(); setVolume(value => Math.max(0, value - 5)); }
+      else if (event.key.toLowerCase() === "m") {
+        event.preventDefault();
+        setVolume(value => {
+          if (value > 0) { lastAudibleVolumeRef.current = value; return 0; }
+          return Math.max(5, lastAudibleVolumeRef.current);
+        });
+      }
       else if (event.key === "Escape") {
         if (showConnect) setShowConnect(false);
         else if (showNowPlaying) setShowNowPlaying(false);
