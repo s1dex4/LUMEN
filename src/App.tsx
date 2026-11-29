@@ -428,6 +428,9 @@ export default function App() {
   const visibleHistoryTracks = useMemo(() => recentTracks.filter(track => (track.title+" "+track.artist+" "+track.album).toLowerCase().includes(historyFilter.trim().toLowerCase())), [recentTracks,historyFilter]);
   const visibleFavoriteTracks = useMemo(() => favoriteTracks.filter(track => (track.title+" "+track.artist+" "+track.album).toLowerCase().includes(favoriteFilter.trim().toLowerCase())), [favoriteTracks,favoriteFilter]);
   const activeTrack = tracks[current] || demoTracks[0];
+  useEffect(() => {
+    window.lumen?.updateTrayState({ title: activeTrack.title || "LUMEN", artist: activeTrack.artist || "", playing });
+  }, [activeTrack.id, activeTrack.title, activeTrack.artist, playing]);
   useEffect(() => { if (audioRef.current) audioRef.current.volume = volume / 100; }, [volume]);
   useEffect(() => { repeatRef.current = repeatMode; }, [repeatMode]);
   useEffect(() => { shuffleRef.current = shuffle; }, [shuffle]);
