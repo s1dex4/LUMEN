@@ -75,6 +75,8 @@ export default function App() {
   const [playlists, setPlaylists] = useState<Array<{id:string;title:string;trackCount:number;cover:string}>>([]);
   const [entity, setEntity] = useState<{kind:"playlist"|"album"|"artist";id:string;title:string;subtitle:string;cover:string;tracks:Track[]}|null>(null);
   const [entityLoading, setEntityLoading] = useState(false);
+  const [entityTrackFilter, setEntityTrackFilter] = useState("");
+  const [entityTrackSort, setEntityTrackSort] = useState<"default"|"title"|"artist">("default");
   const [libraryLoading, setLibraryLoading] = useState(false);
   const [libraryLoaded, setLibraryLoaded] = useState(false);
   const loadLibrary = async () => {
@@ -199,6 +201,8 @@ export default function App() {
     if (result.ok) { setConnected(true); setAccountLogin(result.account?.login || ""); setToken(""); await loadLibrary(); }
   };
   const openEntity = async (kind: "playlist"|"album"|"artist", id: string) => {
+    setEntityTrackFilter("");
+    setEntityTrackSort("default");
     setEntityLoading(true);
     setEntity(null);
     setActive(kind === "playlist" ? "Плейлисты" : kind === "album" ? "Альбомы" : "Исполнители");
@@ -212,6 +216,16 @@ export default function App() {
   const artistCards = useMemo(() => { const map = new Map<string,{id:string;name:string;cover:string;count:number}>(); libraryTracks.forEach(t => { if(t.artistId) { const item=map.get(t.artistId); if(item) item.count+=1; else map.set(t.artistId,{id:t.artistId,name:t.artist.split(",")[0],cover:t.cover,count:1}); } }); return Array.from(map.values()).sort((a,b)=>a.name.localeCompare(b.name,"ru")); }, [libraryTracks]);
   const visibleArtistCards = useMemo(() => artistCards.filter(item=>item.name.toLowerCase().includes(catalogFilter.trim().toLowerCase())),[artistCards,catalogFilter]);
   const visiblePlaylists = useMemo(() => playlists.filter(item => item.title.toLowerCase().includes(playlistFilter.trim().toLowerCase())).sort((left,right) => playlistSort === "count" ? right.trackCount-left.trackCount : left.title.localeCompare(right.title,"ru")), [playlists,playlistFilter,playlistSort]);
+  const visibleEntityTracks = useMemo(() => {
+    if (!entity) return [];
+    const needle = entityTrackFilter.trim().toLowerCase();
+    return entity.tracks.map((track,index)=>({track,index})).filter(({track}) => !needle || `${track.title} ${track.artist} ${track.album}`.toLowerCase().includes(needle)).sort((left,right) => entityTrackSort === "title" ? left.track.title.localeCompare(right.track.title,"ru") : entityTrackSort === "artist" ? left.track.artist.localeCompare(right.track.artist,"ru") : left.index-right.index).map(item=>item.track);
+  }, [entity,entityTrackFilter,entityTrackSort]);
+  const addCollectionToQueue = (collection: Track[]) => {
+    if (!collection.length) return;
+    setTracks(old => [...old, ...collection]);
+    setMessage(`Добавлено в очередь: ${collection.length} ${collection.length === 1 ? "трек" : collection.length < 5 ? "трека" : "треков"}`);
+  };
   const entityArtistAlbums = useMemo(() => {
     if (entity?.kind !== "artist") return [];
     const albums = new Map<string,{id:string;title:string;cover:string;artist:string;count:number}>();
@@ -373,6 +387,7 @@ export default function App() {
               <div className="entity-hero-actions">
                 <button className="feature-play" disabled={!entity.tracks.length} onClick={()=>playCollectionTrack(entity.tracks,0)}><Play size={14} fill="currentColor"/> Слушать</button>
                 <button className="entity-shuffle" disabled={!entity.tracks.length} onClick={()=>{const shuffled=[...entity.tracks];for(let i=shuffled.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];}playCollectionTrack(shuffled,0);}}><Shuffle size={14}/> Перемешать</button>
+                {entity.kind === "playlist" && <button className="entity-shuffle" disabled={!entity.tracks.length} onClick={()=>addCollectionToQueue(entity.tracks)}><Plus size={14}/> В очередь</button>}
               </div>
             </div>
           </div>
@@ -381,14 +396,15 @@ export default function App() {
             <div className="entity-discography-grid">{entityArtistAlbums.map(album=><button className="entity-discography-card" key={album.id} onClick={()=>openEntity("album",album.id)}><span className="entity-discography-art" style={album.cover ? {backgroundImage:`url(${album.cover})`} : undefined}><Play size={17} fill="currentColor"/></span><b>{album.title}</b><small>{album.count} {album.count === 1 ? "трек" : "треков"}</small></button>)}{!entityArtistAlbums.length && <div className="empty-state">Альбомы этого исполнителя появятся после загрузки медиатеки.</div>}</div>
           </div>}
           <div className="section-title-row entity-track-heading"><div><h2>{entity.kind === "artist" ? "Популярные и сохранённые треки" : "Композиции"}</h2><p>{entity.tracks.length ? "Выбери композицию или добавь её в очередь" : "В этой коллекции пока нет доступных композиций"}</p></div></div>
+          {entity.kind === "playlist" && <div className="playlist-track-tools"><label className="catalog-filter"><Search size={15}/><input value={entityTrackFilter} onChange={e=>setEntityTrackFilter(e.target.value)} placeholder="Найти в этом плейлисте…"/>{entityTrackFilter && <button onClick={()=>setEntityTrackFilter("")} aria-label="Очистить поиск"><X size={14}/></button>}</label><select aria-label="Сортировка композиций" value={entityTrackSort} onChange={e=>setEntityTrackSort(e.target.value as "default"|"title"|"artist")}><option value="default">Порядок плейлиста</option><option value="title">По названию</option><option value="artist">По исполнителю</option></select><span>{visibleEntityTracks.length} из {entity.tracks.length}</span></div>}
           <div className="songs-table"><div className="songs-head"><span>#</span><span>НАЗВАНИЕ</span><span>АЛЬБОМ</span><span><Clock3 size={14}/></span><span/></div>
-            {entity.tracks.map((track,index)=><div className={`song-row ${tracks[current] && trackKey(tracks[current])===trackKey(track) && playing ? "is-playing" : ""}`} key={`${track.id || track.title}-${index}`}>
+            {visibleEntityTracks.map((track,index)=><div className={`song-row ${tracks[current] && trackKey(tracks[current])===trackKey(track) && playing ? "is-playing" : ""}`} key={`${track.id || track.title}-${index}`}>
               <button className="song-index" onClick={()=>playCollectionTrack(entity.tracks,index)}>{String(index+1).padStart(2,"0")}</button>
               <button className="song-main" onClick={()=>playCollectionTrack(entity.tracks,index)}><span className="song-cover" style={track.cover?{backgroundImage:`url(${track.cover})`,backgroundSize:"cover",backgroundPosition:"center"}:undefined}><Music2 size={16}/></span><span><b>{track.title}</b><small>{track.artist}</small></span></button>
               <span className="song-album">{track.album}</span><span className="song-time">{track.time}</span>
               <div className="song-actions"><button title={liked.includes(trackKey(track)) ? "Убрать из избранного" : "В избранное"} className={liked.includes(trackKey(track)) ? "liked" : ""} onClick={()=>toggleLike(track)}><Heart size={15} fill={liked.includes(trackKey(track)) ? "currentColor" : "none"}/></button><button title="Играть следующим" onClick={()=>playNextInQueue(track)}><SkipForward size={15}/></button><button title="Добавить в очередь" onClick={()=>addToQueue(track)}><Plus size={16}/></button></div>
             </div>)}
-            {!entity.tracks.length && <div className="empty-state">Яндекс Музыка не вернула треки для этой страницы. Попробуй обновить медиатеку.</div>}
+            {!visibleEntityTracks.length && <div className="empty-state">{entity.tracks.length ? "По этому запросу ничего не найдено." : "Яндекс Музыка не вернула треки для этой страницы. Попробуй обновить медиатеку."}</div>}
           </div>
         </section>}
         {entityLoading && <div className="search-loading"><span className="player-spinner"/> Загружаем страницу из Яндекс Музыки…</div>}
