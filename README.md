@@ -5,7 +5,7 @@ LUMEN is a Windows desktop music player built with Electron, React, TypeScript a
 ## Features
 
 - Yandex Music account connection with token validation and encrypted local storage through Electron `safeStorage`.
-- Personal library, playlists, album and artist pages, and catalog search.
+- Personal library with batched liked-track loading, playlists, album and paginated artist pages, and catalog search.
 - Audio streaming, playback history and favorites.
 - Now Playing view, editable playback queue, drag-and-drop ordering, and repeat/shuffle modes.
 - Keyboard shortcuts and Windows media-key integration.
