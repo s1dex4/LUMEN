@@ -27,11 +27,33 @@ function showMainWindow() {
   }
 }
 
+function taskbarIconSvg(symbol) {
+  const paths = {
+    previous: '<path d="M7 5v14M19 6l-9 6 9 6z"/>',
+    play: '<path d="M8 5l11 7-11 7z"/>',
+    pause: '<path d="M7 5h4v14H7zM15 5h4v14h-4z"/>',
+    next: '<path d="M17 5v14M5 6l9 6-9 6z"/>'
+  };
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24"><g fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths[symbol]}</g></svg>`;
+  return nativeImage.createFromDataURL("data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg));
+}
+
+function updateTaskbarButtons() {
+  if (process.platform !== "win32" || !mainWindow || mainWindow.isDestroyed()) return;
+  const state = trayPlayerState;
+  mainWindow.setThumbarButtons([
+    { tooltip: "Предыдущий трек", icon: taskbarIconSvg("previous"), click: () => sendPlayerCommand("previous") },
+    { tooltip: state.playing ? "Пауза" : "Продолжить", icon: taskbarIconSvg(state.playing ? "pause" : "play"), click: () => sendPlayerCommand("toggle") },
+    { tooltip: "Следующий трек", icon: taskbarIconSvg("next"), click: () => sendPlayerCommand("next") }
+  ]);
+}
+
 function updateTrayMenu() {
   if (!tray) return;
   const state = trayPlayerState;
   const label = state.title.length > 42 ? state.title.slice(0, 39) + "…" : state.title;
   tray.setToolTip(`LUMEN — ${state.title}${state.artist ? " · " + state.artist : ""}`);
+  updateTaskbarButtons();
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: "LUMEN", enabled: false },
     { label: label, enabled: false },
@@ -131,6 +153,7 @@ function createWindow() {
     }
   });
   mainWindow.on("closed", () => { mainWindow = null; });
+  mainWindow.once("ready-to-show", updateTaskbarButtons);
 }
 
 function registerMediaKeys() {
@@ -189,7 +212,13 @@ function setupAutoUpdates() {
   }, 4 * 60 * 60 * 1000);
 }
 
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+if (!hasSingleInstanceLock) app.quit();
+else app.on("second-instance", () => showMainWindow());
+if (process.platform === "win32") app.setAppUserModelId("com.s1dex4.lumen");
+
 app.whenReady().then(() => {
+  if (!hasSingleInstanceLock) return;
   ipcMain.on("desktop:set-preferences", (event, preferences) => {
     if (!mainWindow || event.sender !== mainWindow.webContents || !preferences || typeof preferences !== "object") return;
     if (typeof preferences.closeToTray === "boolean") closeToTray = preferences.closeToTray;
@@ -219,6 +248,7 @@ app.whenReady().then(() => {
       playing: state.playing === true
     };
     updateTrayMenu();
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setTitle(trayPlayerState.title === "LUMEN" ? "LUMEN" : `LUMEN — ${trayPlayerState.title}`);
   });
   ipcMain.handle("auth:save-token", async (_event, token) => {
     if (typeof token !== "string" || token.trim().length < 10) {
