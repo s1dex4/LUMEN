@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Apple, Search, House, Compass, Library, ListMusic, Heart, Clock3, Settings, Play, Pause, SkipBack, SkipForward, Volume2, MoreHorizontal, Plus, ChevronRight, Radio, Sparkles, Disc3, Music2, X, ShieldCheck, Headphones, Sun, Moon, Shuffle, Repeat, Repeat1, Airplay, SlidersHorizontal, Minimize2, ChevronUp, ChevronDown, XCircle } from "lucide-react";
+import { Apple, Search, House, Compass, Library, ListMusic, Heart, Clock3, Settings, Play, Pause, SkipBack, SkipForward, Volume2, MoreHorizontal, Plus, ChevronRight, Radio, Sparkles, Disc3, Music2, X, ShieldCheck, Headphones, Sun, Moon, Shuffle, Repeat, Repeat1, Airplay, SlidersHorizontal, Minimize2, ChevronUp, ChevronDown, XCircle, ArrowLeft, ArrowRight } from "lucide-react";
 
 type Track = { id?: string; title: string; artist: string; album: string; albumId?: string; artistId?: string; time: string; cover: string; durationMs?: number };
 const demoTracks: Track[] = [
@@ -77,6 +77,38 @@ const mixes = [
 export default function App() {
   const initialPreferences = useMemo(() => readSavedPreferences(), []);
   const [active, setActive] = useState(() => initialPreferences.active);
+  const [navigationStack, setNavigationStack] = useState<string[]>(() => [initialPreferences.active]);
+  const [navigationIndex, setNavigationIndex] = useState(0);
+  const skipNavigationRecordRef = useRef(false);
+  useEffect(() => {
+    if (skipNavigationRecordRef.current) {
+      skipNavigationRecordRef.current = false;
+      return;
+    }
+    setNavigationStack(previous => {
+      if (previous[navigationIndex] === active) return previous;
+      const next = previous.slice(0, navigationIndex + 1);
+      next.push(active);
+      setNavigationIndex(next.length - 1);
+      return next.slice(-40);
+    });
+  }, [active]);
+  const navigateBack = () => {
+    if (navigationIndex <= 0) return;
+    const nextIndex = navigationIndex - 1;
+    skipNavigationRecordRef.current = true;
+    setNavigationIndex(nextIndex);
+    setEntity(null);
+    setActive(navigationStack[nextIndex]);
+  };
+  const navigateForward = () => {
+    if (navigationIndex >= navigationStack.length - 1) return;
+    const nextIndex = navigationIndex + 1;
+    skipNavigationRecordRef.current = true;
+    setNavigationIndex(nextIndex);
+    setEntity(null);
+    setActive(navigationStack[nextIndex]);
+  };
   const [playing, setPlaying] = useState(false);
   const [playbackLoading, setPlaybackLoading] = useState(false);
   const [playbackError, setPlaybackError] = useState("");
@@ -487,6 +519,8 @@ export default function App() {
         searchInputRef.current?.focus();
         return;
       }
+      if (event.altKey && event.key === "ArrowLeft") { event.preventDefault(); navigateBack(); return; }
+      if (event.altKey && event.key === "ArrowRight") { event.preventDefault(); navigateForward(); return; }
       if (typing || event.altKey || (event.ctrlKey || event.metaKey)) return;
       if (event.code === "Space") { event.preventDefault(); togglePlayback(); }
       else if (event.key === "ArrowRight") { event.preventDefault(); playAdjacent(1); }
@@ -507,7 +541,7 @@ export default function App() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [showConnect, showNowPlaying, current, tracks, playing, playbackLoading, shuffle, repeatMode]);
+  }, [showConnect, showNowPlaying, current, tracks, playing, playbackLoading, shuffle, repeatMode, navigationIndex, navigationStack]);
   const formatTime = (seconds: number) => {
     if (!Number.isFinite(seconds)) return "0:00";
     return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
@@ -562,7 +596,7 @@ export default function App() {
     </aside>
 
     <main className="main-panel">
-      <header className="toolbar"><div/><div className="toolbar-center"><span className="toolbar-title">LUMEN</span><span className="toolbar-separator">/</span><span>{active}</span></div><div className="toolbar-actions"><button className="theme-toggle" onClick={() => setTheme(theme === "light" ? "dark" : "light")} title={theme === "light" ? "Тёмная тема" : "Светлая тема"}>{theme === "light" ? <Moon size={16}/> : <Sun size={16}/>}</button><button className="account-button" onClick={() => { setEntity(null); setActive("Настройки"); }}><span className="account-avatar">L</span><ChevronRight size={13}/></button></div></header>
+      <header className="toolbar"><div className="toolbar-navigation"><button className="toolbar-nav-button" onClick={navigateBack} disabled={navigationIndex <= 0} title="Назад (Alt + ←)" aria-label="Назад"><ArrowLeft size={17}/></button><button className="toolbar-nav-button" onClick={navigateForward} disabled={navigationIndex >= navigationStack.length - 1} title="Вперёд (Alt + →)" aria-label="Вперёд"><ArrowRight size={17}/></button></div><div className="toolbar-center"><span className="toolbar-title">LUMEN</span><span className="toolbar-separator">/</span><span>{active}</span></div><div className="toolbar-actions"><button className="theme-toggle" onClick={() => setTheme(theme === "light" ? "dark" : "light")} title={theme === "light" ? "Тёмная тема" : "Светлая тема"}>{theme === "light" ? <Moon size={16}/> : <Sun size={16}/>}</button><button className="account-button" onClick={() => { setEntity(null); setActive("Настройки"); }}><span className="account-avatar">L</span><ChevronRight size={13}/></button></div></header>
       <div className="content-scroll">
         {!entity && <section className="page-intro"><div><div className="eyebrow">ТВОЯ МУЗЫКА — ТВОЙ МИР</div><h1>{active}</h1><p>Музыка для каждого момента.</p></div><div className="intro-actions"><button className="round-tool"><SlidersHorizontal size={17}/></button><button className="round-tool"><MoreHorizontal size={18}/></button></div></section>}
 {active === "Поиск" && query.trim().length >= 2 ? <section className="search-page">
