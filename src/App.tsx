@@ -507,10 +507,6 @@ export default function App() {
   const sortedLibraryTracks = useMemo(() => libraryTracks.map((track,index)=>({track,index})).filter(({track}) => (track.title+" "+track.artist+" "+track.album).toLowerCase().includes(libraryFilter.trim().toLowerCase())).sort((a,b) => librarySort === "added" ? a.index-b.index : String(a.track[librarySort]).localeCompare(String(b.track[librarySort]),"ru")), [libraryTracks,libraryFilter,librarySort]);
   const selectedLibraryTracks = useMemo(() => libraryTracks.filter(track => selectedLibraryKeys.includes(trackKey(track))), [libraryTracks,selectedLibraryKeys]);
   const allVisibleLibrarySelected = sortedLibraryTracks.length > 0 && sortedLibraryTracks.every(({track}) => selectedLibraryKeys.includes(trackKey(track)));
-  const activeCollectionTracks = entity ? visibleEntityTracks : active === "История" ? visibleHistoryTracks : active === "Избранное" ? visibleFavoriteTracks : [];
-  const selectedCollectionTracks = useMemo(() => activeCollectionTracks.filter(track => selectedCollectionKeys.includes(trackKey(track))), [activeCollectionTracks, selectedCollectionKeys]);
-  const allVisibleCollectionSelected = activeCollectionTracks.length > 0 && activeCollectionTracks.every(track => selectedCollectionKeys.includes(trackKey(track)));
-  useEffect(() => { setSelectedCollectionKeys([]); }, [active, entity?.id]);
   useEffect(() => {
     const validKeys = new Set(libraryTracks.map(trackKey));
     setSelectedLibraryKeys(previous => previous.filter(key => validKeys.has(key)));
@@ -522,6 +518,10 @@ export default function App() {
   }, [libraryTracks, recentTracks, tracks, liked]);
   const visibleHistoryTracks = useMemo(() => recentTracks.filter(track => (track.title+" "+track.artist+" "+track.album).toLowerCase().includes(historyFilter.trim().toLowerCase())), [recentTracks,historyFilter]);
   const visibleFavoriteTracks = useMemo(() => favoriteTracks.filter(track => (track.title+" "+track.artist+" "+track.album).toLowerCase().includes(favoriteFilter.trim().toLowerCase())), [favoriteTracks,favoriteFilter]);
+  const activeCollectionTracks = entity ? visibleEntityTracks : active === "История" ? visibleHistoryTracks : active === "Избранное" ? visibleFavoriteTracks : [];
+  const selectedCollectionTracks = useMemo(() => activeCollectionTracks.filter(track => selectedCollectionKeys.includes(trackKey(track))), [activeCollectionTracks, selectedCollectionKeys]);
+  const allVisibleCollectionSelected = activeCollectionTracks.length > 0 && activeCollectionTracks.every(track => selectedCollectionKeys.includes(trackKey(track)));
+  useEffect(() => { setSelectedCollectionKeys([]); }, [active, entity?.id]);
   const activeTrack = tracks[current] || demoTracks[0];
   useEffect(() => {
     window.lumen?.updateTrayState({ title: activeTrack.title || "LUMEN", artist: activeTrack.artist || "", playing });
