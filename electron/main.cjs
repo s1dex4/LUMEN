@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, safeStorage, dialog, shell } = require("electron");
+const { app, BrowserWindow, ipcMain, safeStorage, dialog, shell, globalShortcut } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
 const crypto = require("node:crypto");
@@ -79,6 +79,27 @@ function createWindow() {
   if (isDev) mainWindow.loadURL("http://127.0.0.1:5173");
   else mainWindow.loadFile(path.join(__dirname, "../dist/index.html"));
   mainWindow.on("closed", () => { mainWindow = null; });
+}
+
+function registerMediaKeys() {
+  if (process.platform !== "win32") return;
+  const bindings = [
+    ["MediaPlayPause", "toggle"],
+    ["MediaNextTrack", "next"],
+    ["MediaPreviousTrack", "previous"]
+  ];
+  for (const [accelerator, command] of bindings) {
+    try {
+      const registered = globalShortcut.register(accelerator, () => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send("player:media-command", command);
+        }
+      });
+      if (!registered) console.warn("[LUMEN media] Could not register", accelerator);
+    } catch (error) {
+      console.warn("[LUMEN media] Registration failed:", accelerator, error);
+    }
+  }
 }
 
 function setupAutoUpdates() {
@@ -280,10 +301,14 @@ app.whenReady().then(() => {
   });
 
   createWindow();
+  registerMediaKeys();
   setupAutoUpdates();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
+});
+app.on("will-quit", () => {
+  globalShortcut.unregisterAll();
 });
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
