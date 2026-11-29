@@ -180,3 +180,9 @@
 .entity-discography-card>b{max-width:100%;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .entity-discography-card>small{font-size:9px;color:var(--muted);margin-top:4px}
 @media(max-width:600px){.entity-discography-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
+
+
+/* LUMEN — playlist library controls */
+.catalog-page>.catalog-filter{margin-top:4px}
+.catalog-page .library-actions .see-all:disabled{opacity:.55;cursor:wait}
+@media(max-width:650px){.catalog-page .section-title-row:has(.library-actions){align-items:flex-start;gap:12px;flex-direction:column}.catalog-page .library-actions{width:100%;justify-content:space-between}}
