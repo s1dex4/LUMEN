@@ -11,7 +11,7 @@ interface Window {
     hasToken: () => Promise<boolean>;
     clearToken: () => Promise<{ok:boolean}>;
     updateTrayState: (state:{title:string;artist:string;playing:boolean}) => void;
-    setDesktopPreferences: (preferences:{closeToTray:boolean;trackNotifications:boolean}) => void;
+    setDesktopPreferences: (preferences:{closeToTray:boolean;trackNotifications:boolean;launchAtLogin:boolean}) => void;
     notifyTrack: (track:{title:string;artist:string}) => void;
     onMediaCommand: (callback: (command:"toggle"|"next"|"previous") => void) => () => void;
   }
