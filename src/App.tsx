@@ -53,6 +53,9 @@ export default function App() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const playRequestRef = useRef(0);
+  const libraryRequestRef = useRef(0);
+  const searchRequestRef = useRef(0);
+  const entityRequestRef = useRef(0);
   const initialSession = useMemo(() => readSavedSession(), []);
   const initialQueue = useMemo(() => initialSession ? { tracks: initialSession.queue, current: initialSession.current } : readSavedQueue(), [initialSession]);
   const queueRef = useRef<Track[]>(initialQueue?.tracks || demoTracks);
@@ -103,33 +106,43 @@ export default function App() {
   const [libraryLoaded, setLibraryLoaded] = useState(false);
   const loadLibrary = async () => {
     if (!window.lumen) return;
+    const requestId = ++libraryRequestRef.current;
     setLibraryLoading(true);
-    const result = await window.lumen.getLibrary();
-    setLibraryLoading(false);
-    if (!result.ok) {
-      setLibraryLoaded(false);
-      setMessage(result.error || "Не удалось загрузить медиатеку.");
-      return;
+    try {
+      const result = await window.lumen.getLibrary();
+      if (requestId !== libraryRequestRef.current) return;
+      if (!result.ok) {
+        setLibraryLoaded(false);
+        setMessage(result.error || "Не удалось загрузить медиатеку.");
+        return;
+      }
+      const loadedLibraryTracks = result.tracks || [];
+      setLibraryTracks(loadedLibraryTracks);
+      const restoredQueue = initialQueue;
+      if (restoredQueue?.tracks.length) {
+        setTracks(restoredQueue.tracks);
+        queueRef.current = restoredQueue.tracks;
+        setCurrent(restoredQueue.current);
+        currentRef.current = restoredQueue.current;
+      } else {
+        setTracks(loadedLibraryTracks);
+        queueRef.current = loadedLibraryTracks;
+        setCurrent(0);
+        currentRef.current = 0;
+      }
+      setPlaylists(result.playlists || []);
+      setAccountLogin(result.account?.login || accountLogin);
+      setConnected(true);
+      setLibraryLoaded(true);
+    } catch (error) {
+      if (requestId === libraryRequestRef.current) {
+        console.error("[LUMEN library]", error);
+        setLibraryLoaded(false);
+        setMessage("Не удалось обновить медиатеку. Проверь подключение к интернету и попробуй ещё раз.");
+      }
+    } finally {
+      if (requestId === libraryRequestRef.current) setLibraryLoading(false);
     }
-    const loadedLibraryTracks = result.tracks?.length ? result.tracks : [];
-    setLibraryTracks(loadedLibraryTracks);
-    const restoredQueue = initialQueue;
-    if (restoredQueue?.tracks.length) {
-      setTracks(restoredQueue.tracks);
-      queueRef.current = restoredQueue.tracks;
-      setCurrent(restoredQueue.current);
-      currentRef.current = restoredQueue.current;
-    } else {
-      setTracks(loadedLibraryTracks);
-      queueRef.current = loadedLibraryTracks;
-      setCurrent(0);
-      currentRef.current = 0;
-    }
-    setPlaylists(result.playlists || []);
-
-    setAccountLogin(result.account?.login || accountLogin);
-    setConnected(true);
-    setLibraryLoaded(true);
   };
   useEffect(() => {
     window.lumen?.hasToken().then(async exists => {
@@ -167,16 +180,46 @@ export default function App() {
   }, [tracks, current, volume, shuffle, repeatMode]);
 
   useEffect(() => {
-    if (query.trim().length < 2) { setSearchResults([]); setSearchArtists([]); setSearchAlbums([]); return; }
+    const requestId = ++searchRequestRef.current;
+    const searchTerm = query.trim();
+    if (searchTerm.length < 2) {
+      setSearchResults([]);
+      setSearchArtists([]);
+      setSearchAlbums([]);
+      setSearchLoading(false);
+      return;
+    }
     let cancelled = false;
     const timer = setTimeout(async () => {
-      if (!window.lumen) return;
+      if (!window.lumen) {
+        setSearchLoading(false);
+        return;
+      }
       setSearchLoading(true);
-      const result = await window.lumen.searchMusic(query.trim());
-      if (cancelled) return;
-      setSearchLoading(false);
-      if (result.ok) { setSearchResults(result.tracks || []); setSearchArtists(result.artists || []); setSearchAlbums(result.albums || []); }
-      else setMessage(result.error || "Поиск временно недоступен.");
+      try {
+        const result = await window.lumen.searchMusic(searchTerm);
+        if (cancelled || requestId !== searchRequestRef.current) return;
+        if (result.ok) {
+          setSearchResults(result.tracks || []);
+          setSearchArtists(result.artists || []);
+          setSearchAlbums(result.albums || []);
+        } else {
+          setSearchResults([]);
+          setSearchArtists([]);
+          setSearchAlbums([]);
+          setMessage(result.error || "Поиск временно недоступен.");
+        }
+      } catch (error) {
+        if (!cancelled && requestId === searchRequestRef.current) {
+          console.error("[LUMEN search]", error);
+          setSearchResults([]);
+          setSearchArtists([]);
+          setSearchAlbums([]);
+          setMessage("Не удалось выполнить поиск. Проверь подключение и попробуй ещё раз.");
+        }
+      } finally {
+        if (!cancelled && requestId === searchRequestRef.current) setSearchLoading(false);
+      }
     }, 350);
     return () => { cancelled = true; clearTimeout(timer); };
   }, [query]);
@@ -260,15 +303,25 @@ export default function App() {
     if (result.ok) { setConnected(true); setAccountLogin(result.account?.login || ""); setToken(""); await loadLibrary(); }
   };
   const openEntity = async (kind: "playlist"|"album"|"artist", id: string) => {
+    const requestId = ++entityRequestRef.current;
     setEntityTrackFilter("");
     setEntityTrackSort("default");
     setEntityLoading(true);
     setEntity(null);
     setActive(kind === "playlist" ? "Плейлисты" : kind === "album" ? "Альбомы" : "Исполнители");
-    const result = await window.lumen?.getCatalogEntity(kind, id);
-    setEntityLoading(false);
-    if (!result?.ok) { setMessage(result?.error || "Не удалось открыть страницу."); return; }
-    setEntity({kind, id, title:result.title || "Без названия", subtitle:result.subtitle || "", cover:result.cover || "", tracks:result.tracks || []});
+    try {
+      const result = await window.lumen?.getCatalogEntity(kind, id);
+      if (requestId !== entityRequestRef.current) return;
+      if (!result?.ok) { setMessage(result?.error || "Не удалось открыть страницу."); return; }
+      setEntity({kind, id, title:result.title || "Без названия", subtitle:result.subtitle || "", cover:result.cover || "", tracks:result.tracks || []});
+    } catch (error) {
+      if (requestId === entityRequestRef.current) {
+        console.error("[LUMEN catalog]", error);
+        setMessage("Не удалось открыть страницу. Проверь подключение и попробуй ещё раз.");
+      }
+    } finally {
+      if (requestId === entityRequestRef.current) setEntityLoading(false);
+    }
   };
   const albumCards = useMemo(() => { const map = new Map<string,{id:string;title:string;artist:string;cover:string;count:number}>(); libraryTracks.forEach(t => { if(t.albumId) { const item=map.get(t.albumId); if(item) item.count+=1; else map.set(t.albumId,{id:t.albumId,title:t.album,artist:t.artist,cover:t.cover,count:1}); } }); return Array.from(map.values()).sort((a,b)=>a.title.localeCompare(b.title,"ru")); }, [libraryTracks]);
   const visibleAlbumCards = useMemo(() => albumCards.filter(item=>(item.title+" "+item.artist).toLowerCase().includes(catalogFilter.trim().toLowerCase())).sort((a,b) => albumSort === "artist" ? a.artist.localeCompare(b.artist,"ru") || a.title.localeCompare(b.title,"ru") : albumSort === "count" ? b.count-a.count || a.title.localeCompare(b.title,"ru") : a.title.localeCompare(b.title,"ru")),[albumCards,catalogFilter,albumSort]);
