@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Apple, Search, House, Compass, Library, ListMusic, Heart, Clock3, Settings, Play, Pause, SkipBack, SkipForward, Volume2, MoreHorizontal, Plus, ChevronRight, Radio, Sparkles, Disc3, Music2, X, ShieldCheck, Headphones, Sun, Moon, Shuffle, Repeat, Repeat1, Airplay, SlidersHorizontal, Minimize2, ChevronUp, ChevronDown, XCircle, ArrowLeft, ArrowRight } from "lucide-react";
+import { Apple, Search, House, Compass, Library, ListMusic, Heart, Clock3, Settings, Play, Pause, SkipBack, SkipForward, Volume2, MoreHorizontal, Plus, ChevronRight, Radio, Sparkles, Disc3, Music2, X, ShieldCheck, Headphones, Sun, Moon, Shuffle, Repeat, Repeat1, Airplay, SlidersHorizontal, Minimize2, ChevronUp, ChevronDown, XCircle, ArrowLeft, ArrowRight, Bell, AppWindow } from "lucide-react";
 
 type Track = { id?: string; title: string; artist: string; album: string; albumId?: string; artistId?: string; time: string; cover: string; durationMs?: number };
 type LocalPlaylist = { id:string; title:string; tracks:Track[]; createdAt:number };
@@ -46,9 +46,11 @@ type SavedPreferences = {
   playlistSort: "name" | "count";
   librarySort: "added" | "title" | "artist" | "album";
   showQueue: boolean;
+  trackNotifications: boolean;
+  closeToTray: boolean;
 };
 const readSavedPreferences = (): SavedPreferences => {
-  const defaults: SavedPreferences = { active: "Слушать", theme: "light", albumSort: "title", artistSort: "name", playlistSort: "name", librarySort: "added", showQueue: true };
+  const defaults: SavedPreferences = { active: "Слушать", theme: "light", albumSort: "title", artistSort: "name", playlistSort: "name", librarySort: "added", showQueue: true, trackNotifications: true, closeToTray: true };
   try {
     const saved = JSON.parse(localStorage.getItem("lumen-preferences") || "null");
     if (!saved || typeof saved !== "object") {
@@ -63,7 +65,9 @@ const readSavedPreferences = (): SavedPreferences => {
       artistSort: ["name", "count"].includes(saved.artistSort) ? saved.artistSort : defaults.artistSort,
       playlistSort: ["name", "count"].includes(saved.playlistSort) ? saved.playlistSort : defaults.playlistSort,
       librarySort: ["added", "title", "artist", "album"].includes(saved.librarySort) ? saved.librarySort : defaults.librarySort,
-      showQueue: typeof saved.showQueue === "boolean" ? saved.showQueue : defaults.showQueue
+      showQueue: typeof saved.showQueue === "boolean" ? saved.showQueue : defaults.showQueue,
+      trackNotifications: typeof saved.trackNotifications === "boolean" ? saved.trackNotifications : defaults.trackNotifications,
+      closeToTray: typeof saved.closeToTray === "boolean" ? saved.closeToTray : defaults.closeToTray
     };
   } catch { return defaults; }
 };
@@ -161,6 +165,8 @@ export default function App() {
   const [playlistSort, setPlaylistSort] = useState<"name"|"count">(() => initialPreferences.playlistSort);
   const [librarySort, setLibrarySort] = useState<"added"|"title"|"artist"|"album">(() => initialPreferences.librarySort);
   const [theme, setTheme] = useState<"light" | "dark">(() => initialPreferences.theme);
+  const [trackNotifications, setTrackNotifications] = useState(() => initialPreferences.trackNotifications);
+  const [closeToTray, setCloseToTray] = useState(() => initialPreferences.closeToTray);
   const [liked, setLiked] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem("lumen-favorites") || "[]"); } catch { return []; } });
   const [libraryTracks, setLibraryTracks] = useState<Track[]>(demoTracks);
   const [tracks, setTracks] = useState<Track[]>(initialQueue?.tracks || demoTracks);
@@ -233,9 +239,12 @@ export default function App() {
   useEffect(() => {
     try {
       localStorage.setItem("lumen-theme", theme);
-      localStorage.setItem("lumen-preferences", JSON.stringify({ version: 1, active, theme, albumSort, artistSort, playlistSort, librarySort, showQueue }));
+      localStorage.setItem("lumen-preferences", JSON.stringify({ version: 1, active, theme, albumSort, artistSort, playlistSort, librarySort, showQueue, trackNotifications, closeToTray }));
     } catch (error) { console.warn("[LUMEN preferences] Could not save preferences", error); }
-  }, [active, theme, albumSort, artistSort, playlistSort, librarySort, showQueue]);
+  }, [active, theme, albumSort, artistSort, playlistSort, librarySort, showQueue, trackNotifications, closeToTray]);
+  useEffect(() => {
+    window.lumen?.setDesktopPreferences({ closeToTray, trackNotifications });
+  }, [closeToTray, trackNotifications]);
   useEffect(() => { try { localStorage.setItem("lumen-history", JSON.stringify(recentTracks.slice(0, 50))); } catch {} }, [recentTracks]);
   useEffect(() => { try { localStorage.setItem("lumen-favorites", JSON.stringify(liked)); } catch {} }, [liked]);
   useEffect(() => {
@@ -399,6 +408,7 @@ export default function App() {
       await audio.play();
       if (requestId !== playRequestRef.current) return;
       setPlaying(true);
+      if (trackNotifications) window.lumen?.notifyTrack({ title: track.title, artist: track.artist });
       setRecentTracks(old => [track, ...old.filter(item => item.id ? item.id !== track.id : !(item.title === track.title && item.artist === track.artist))].slice(0, 50));
     } catch (error) {
       if (requestId !== playRequestRef.current) return;
@@ -744,6 +754,12 @@ export default function App() {
             </article>
             <article className="settings-card">
               <div className="settings-card-icon"><Library size={19}/></div><div className="settings-card-body"><span className="settings-kicker">МЕДИАТЕКА</span><h3>Синхронизация коллекции</h3><p>{libraryLoaded ? `Загружено треков: ${libraryTracks.length}. Плейлистов: ${playlists.length}.` : "Медиатека ещё не загружена на этом устройстве."}</p><div className="settings-card-actions"><button className="feature-play" onClick={loadLibrary} disabled={libraryLoading}>{libraryLoading ? "Обновляем…" : "Обновить медиатеку"}</button><span className="settings-muted">{libraryLoading ? "Идёт синхронизация" : libraryLoaded ? "Данные актуализируются вручную" : "Ожидает подключения"}</span></div></div>
+            </article>
+            <article className="settings-card">
+              <div className="settings-card-icon"><Bell size={19}/></div><div className="settings-card-body"><span className="settings-kicker">WINDOWS</span><h3>Уведомления о музыке</h3><p>Показывать системное уведомление с названием трека и исполнителем, когда LUMEN находится в фоне.</p><div className="settings-choice-row"><button className={`settings-choice ${trackNotifications ? "selected" : ""}`} onClick={() => setTrackNotifications(value => !value)}><Bell size={16}/>{trackNotifications ? "Уведомления включены" : "Уведомления выключены"}</button></div></div>
+            </article>
+            <article className="settings-card">
+              <div className="settings-card-icon"><AppWindow size={19}/></div><div className="settings-card-body"><span className="settings-kicker">ПОВЕДЕНИЕ ПРИЛОЖЕНИЯ</span><h3>Закрытие окна</h3><p>{closeToTray ? "При нажатии на крестик LUMEN продолжит работать в системном трее." : "При закрытии окна приложение полностью завершит работу."}</p><div className="settings-choice-row"><button className={`settings-choice ${closeToTray ? "selected" : ""}`} onClick={() => setCloseToTray(value => !value)}><AppWindow size={16}/>{closeToTray ? "Сворачивать в трей" : "Закрывать приложение"}</button></div></div>
             </article>
             <article className="settings-card">
               <div className="settings-card-icon"><SlidersHorizontal size={19}/></div><div className="settings-card-body"><span className="settings-kicker">УПРАВЛЕНИЕ</span><h3>Горячие клавиши</h3><div className="settings-shortcuts"><span><kbd>Space</kbd> Воспроизведение / пауза</span><span><kbd>←</kbd> <kbd>→</kbd> Предыдущий / следующий трек</span><span><kbd>↑</kbd> <kbd>↓</kbd> Громкость</span><span><kbd>M</kbd> Выключить / включить звук</span><span><kbd>Ctrl</kbd> + <kbd>F</kbd> Поиск</span><span><kbd>Esc</kbd> Закрыть окно плеера</span></div></div>
