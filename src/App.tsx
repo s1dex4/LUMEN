@@ -13,6 +13,28 @@ const demoTracks: Track[] = [
 const mainNav = [{ label: "Слушать", icon: House }, { label: "Обзор", icon: Compass }, { label: "Радио", icon: Radio }];
 const libraryNav = [{ label: "История", icon: Clock3 }, { label: "Избранное", icon: Heart }, { label: "Исполнители", icon: Headphones }, { label: "Альбомы", icon: Disc3 }, { label: "Песни", icon: Music2 }, { label: "Плейлисты", icon: ListMusic }];
 const trackKey = (track: Track) => track.id || `${track.title}::${track.artist}::${track.album}`;
+const sanitizeTrack = (value: any): Track | null => {
+  if (!value || typeof value !== "object" || typeof value.title !== "string" || typeof value.artist !== "string") return null;
+  const title = value.title.trim().slice(0, 300);
+  const artist = value.artist.trim().slice(0, 300);
+  if (!title || !artist) return null;
+  return {
+    id: typeof value.id === "string" || typeof value.id === "number" ? String(value.id).slice(0, 200) : undefined,
+    title, artist,
+    album: typeof value.album === "string" ? value.album.slice(0, 300) : "",
+    albumId: typeof value.albumId === "string" ? value.albumId.slice(0, 200) : undefined,
+    artistId: typeof value.artistId === "string" ? value.artistId.slice(0, 200) : undefined,
+    time: typeof value.time === "string" ? value.time.slice(0, 12) : "--:--",
+    cover: typeof value.cover === "string" ? value.cover.slice(0, 2000) : "",
+    durationMs: Number.isFinite(value.durationMs) && value.durationMs >= 0 ? value.durationMs : undefined
+  };
+};
+const readStoredTracks = (key: string, limit: number): Track[] => {
+  try {
+    const value = JSON.parse(localStorage.getItem(key) || "[]");
+    return Array.isArray(value) ? value.map(sanitizeTrack).filter((track): track is Track => track !== null).slice(0, limit) : [];
+  } catch { return []; }
+};
 const readSavedQueue = (): { tracks: Track[]; current: number } | null => {
   try {
     const saved = JSON.parse(localStorage.getItem("lumen-queue") || "null");
@@ -178,12 +200,12 @@ export default function App() {
   const [trackNotifications, setTrackNotifications] = useState(() => initialPreferences.trackNotifications);
   const [closeToTray, setCloseToTray] = useState(() => initialPreferences.closeToTray);
   const [launchAtLogin, setLaunchAtLogin] = useState(() => initialPreferences.launchAtLogin);
-  const [liked, setLiked] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem("lumen-favorites") || "[]"); } catch { return []; } });
+  const [liked, setLiked] = useState<string[]>(() => { try { const value = JSON.parse(localStorage.getItem("lumen-favorites") || "[]"); return Array.isArray(value) ? [...new Set(value.filter((id): id is string => typeof id === "string" && id.length > 0))].slice(0, 5000) : []; } catch { return []; } });
   const [libraryTracks, setLibraryTracks] = useState<Track[]>(demoTracks);
   const [tracks, setTracks] = useState<Track[]>(initialQueue?.tracks || demoTracks);
-  const [recentTracks, setRecentTracks] = useState<Track[]>(() => { try { return JSON.parse(localStorage.getItem("lumen-history") || "[]"); } catch { return []; } });
+  const [recentTracks, setRecentTracks] = useState<Track[]>(() => readStoredTracks("lumen-history", 50));
   const [playlists, setPlaylists] = useState<Array<{id:string;title:string;trackCount:number;cover:string}>>([]);
-  const [localPlaylists,setLocalPlaylists] = useState<LocalPlaylist[]>(() => { try { const v=JSON.parse(localStorage.getItem("lumen-local-playlists")||"[]"); return Array.isArray(v)?v.filter((p:any)=>p&&typeof p.id==="string"&&typeof p.title==="string"&&Array.isArray(p.tracks)).slice(0,100):[]; } catch { return []; } });
+  const [localPlaylists,setLocalPlaylists] = useState<LocalPlaylist[]>(() => { try { const value=JSON.parse(localStorage.getItem("lumen-local-playlists")||"[]"); if(!Array.isArray(value))return []; return value.filter((p:any)=>p&&typeof p.id==="string"&&typeof p.title==="string"&&Array.isArray(p.tracks)).slice(0,100).map((p:any)=>({id:p.id.slice(0,200),title:p.title.trim().slice(0,60)||"Без названия",createdAt:Number.isFinite(p.createdAt)?p.createdAt:Date.now(),tracks:p.tracks.map(sanitizeTrack).filter((track:Track|null):track is Track=>track!==null).slice(0,500)})); } catch { return []; } });
   const [showPlaylistModal,setShowPlaylistModal]=useState(false);
   const [playlistDraft,setPlaylistDraft]=useState("");
   const [editingPlaylistId,setEditingPlaylistId]=useState<string|null>(null);
@@ -492,7 +514,7 @@ export default function App() {
   const deleteLocalPlaylist=(id:string)=>{setLocalPlaylists(old=>old.filter(p=>p.id!==id));if(entity?.id===id)setEntity(null);setMessage("Локальный плейлист удалён.");};
   const moveLocalPlaylistTrack=(track:Track,direction:-1|1)=>{if(!entity?.local)return;const from=entity.tracks.findIndex(item=>trackKey(item)===trackKey(track));const to=from+direction;if(from<0||to<0||to>=entity.tracks.length)return;const next=[...entity.tracks];[next[from],next[to]]=[next[to],next[from]];setLocalPlaylists(old=>old.map(p=>p.id===entity.id?{...p,tracks:next}:p));setEntity(old=>old?{...old,tracks:next}:old);};
   const exportLocalPlaylists=()=>{const payload={format:"lumen-playlists",version:1,exportedAt:new Date().toISOString(),playlists:localPlaylists};const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const anchor=document.createElement("a");anchor.href=url;anchor.download="lumen-playlists-backup.json";document.body.appendChild(anchor);anchor.click();anchor.remove();URL.revokeObjectURL(url);setMessage("Резервная копия плейлистов подготовлена.");};
-  const importLocalPlaylists=async(file:File)=>{try{const payload=JSON.parse(await file.text());if(!Array.isArray(payload?.playlists))throw new Error("invalid");const imported=payload.playlists.slice(0,100).filter((p:any)=>p&&typeof p.title==="string"&&Array.isArray(p.tracks)).map((p:any,index:number)=>({id:"local-import-"+Date.now()+"-"+index+"-"+Math.random().toString(36).slice(2,5),title:p.title.trim().slice(0,60)||"Импортированный плейлист",createdAt:Number.isFinite(p.createdAt)?p.createdAt:Date.now(),tracks:p.tracks.slice(0,500).filter((t:any)=>t&&typeof t.title==="string"&&typeof t.artist==="string").map((t:any)=>({id:typeof t.id==="string"||typeof t.id==="number"?String(t.id):undefined,title:t.title,artist:t.artist,album:typeof t.album==="string"?t.album:"",albumId:typeof t.albumId==="string"?t.albumId:undefined,artistId:typeof t.artistId==="string"?t.artistId:undefined,time:typeof t.time==="string"?t.time:"--:--",cover:typeof t.cover==="string"?t.cover:"",durationMs:Number.isFinite(t.durationMs)?t.durationMs:undefined}))}));if(!imported.length)throw new Error("empty");const available=Math.max(0,100-localPlaylists.length);const accepted=imported.slice(0,available);setLocalPlaylists(old=>[...accepted,...old].slice(0,100));setMessage(accepted.length?"Импортировано плейлистов: "+accepted.length+".":"Достигнут лимит в 100 плейлистов.");}catch{setMessage("Не удалось импортировать файл. Выбери резервную копию LUMEN в формате JSON.");}};
+  const importLocalPlaylists=async(file:File)=>{try{if(file.size>10*1024*1024)throw new Error("large");const payload=JSON.parse(await file.text());if(payload?.format!=="lumen-playlists"||payload?.version!==1||!Array.isArray(payload.playlists))throw new Error("invalid");const imported=payload.playlists.slice(0,100).filter((p:any)=>p&&typeof p.title==="string"&&Array.isArray(p.tracks)).map((p:any,index:number)=>({id:"local-import-"+Date.now()+"-"+index+"-"+Math.random().toString(36).slice(2,5),title:p.title.trim().slice(0,60)||"Импортированный плейлист",createdAt:Number.isFinite(p.createdAt)?p.createdAt:Date.now(),tracks:p.tracks.slice(0,500).map(sanitizeTrack).filter((track:Track|null):track is Track=>track!==null)}));if(!imported.length)throw new Error("empty");const available=Math.max(0,100-localPlaylists.length);const accepted=imported.slice(0,available);setLocalPlaylists(old=>[...accepted,...old].slice(0,100));setMessage(accepted.length?"Импортировано плейлистов: "+accepted.length+".":"Достигнут лимит в 100 плейлистов.");}catch{setMessage("Не удалось импортировать файл. Нужна резервная копия LUMEN в формате JSON (до 10 МБ).");}};
 
   const commitQueue = (next: Track[], nextCurrent = currentRef.current) => {
     const safeQueue = next.slice(0, 500);
