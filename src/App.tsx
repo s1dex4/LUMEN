@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Apple, Search, House, Compass, Library, ListMusic, Heart, Clock3, Settings, Play, Pause, SkipBack, SkipForward, Volume2, MoreHorizontal, Plus, ChevronRight, Radio, Sparkles, Disc3, Music2, X, ShieldCheck, Headphones, Sun, Moon, Shuffle, Repeat, Repeat1, Airplay, SlidersHorizontal, Minimize2, ChevronUp, ChevronDown, XCircle, ArrowLeft, ArrowRight, Bell, AppWindow, Timer, Gauge, Upload, Download, Pencil, Copy, Check } from "lucide-react";
+import { Apple, Search, House, Compass, Library, ListMusic, Heart, Clock3, Settings, Play, Pause, SkipBack, SkipForward, Volume2, MoreHorizontal, Plus, ChevronRight, Radio, Sparkles, Disc3, Music2, X, ShieldCheck, Headphones, Sun, Moon, Shuffle, Repeat, Repeat1, Airplay, SlidersHorizontal, Minimize2, ChevronUp, ChevronDown, XCircle, ArrowLeft, ArrowRight, Bell, AppWindow, Timer, Gauge, Upload, Download, Pencil, Copy, Check, PanelLeftClose, PanelLeftOpen, RadioTower } from "lucide-react";
 
 type Track = { id?: string; title: string; artist: string; album: string; albumId?: string; artistId?: string; time: string; cover: string; durationMs?: number };
 type LocalPlaylist = { id:string; title:string; tracks:Track[]; createdAt:number };
@@ -162,6 +162,12 @@ export default function App() {
   const [current, setCurrent] = useState(initialQueue?.current || 0);
   const [showNowPlaying, setShowNowPlaying] = useState(false);
   const [showQueue, setShowQueue] = useState(() => initialPreferences.showQueue);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem("lumen-sidebar-collapsed") === "true");
+  const [myWaveLoading, setMyWaveLoading] = useState(false);
+  const [myWaveSettings, setMyWaveSettings] = useState({ moodEnergy: "all", diversity: "default", language: "any" });
+  const [myWaveReady, setMyWaveReady] = useState(false);
+  const myWaveModeRef = useRef(false);
+  const myWaveBatchRef = useRef("");
   const [draggedQueueIndex, setDraggedQueueIndex] = useState<number | null>(null);
   const [shuffle, setShuffle] = useState(() => initialSession?.shuffle ?? false);
   const [repeatMode, setRepeatMode] = useState<"off" | "all" | "one">(() => initialSession?.repeatMode ?? "off");
@@ -362,6 +368,36 @@ export default function App() {
     }, 350);
     return () => { cancelled = true; clearTimeout(timer); };
   }, [query]);
+  const startMyWave = async () => {
+    if (!window.lumen) { setMessage("Радио доступно в установленной версии LUMEN."); return; }
+    setMyWaveLoading(true);
+    setPlaybackError("");
+    try {
+      const result = await window.lumen.getMyWave();
+      if (!result.ok || !result.tracks?.length) {
+        setMessage(result.error || "Яндекс не вернул треки для Моей волны.");
+        return;
+      }
+      myWaveModeRef.current = true;
+      myWaveBatchRef.current = result.batchId || "";
+      setMyWaveReady(true);
+      commitQueue(result.tracks, 0);
+      setActive("Радио");
+      await window.lumen.radioFeedback({ event: "radioStarted", batchId: result.batchId || "" });
+      await playTrack(0, result.tracks[0], result.tracks);
+    } catch (error) {
+      console.error("[LUMEN My Wave]", error);
+      setMessage("Не удалось запустить Мою волну. Проверь подключение Яндекс Музыки.");
+    } finally { setMyWaveLoading(false); }
+  };
+  const updateMyWaveSettings = async (next: typeof myWaveSettings) => {
+    setMyWaveSettings(next);
+    try {
+      const result = await window.lumen?.setMyWaveSettings(next);
+      if (!result?.ok) setMessage(result?.error || "Не удалось сохранить настройки волны.");
+      else setMessage("Настройки Моей волны обновлены. Перезапусти волну, чтобы применить их.");
+    } catch { setMessage("Не удалось сохранить настройки Моей волны."); }
+  };
   const playTrack = async (index: number, trackOverride?: Track, queueOverride?: Track[]) => {
     const requestId = ++playRequestRef.current;
     const queue = queueOverride || tracks;
@@ -423,7 +459,7 @@ export default function App() {
     playingTrackIdRef.current = track.id;
     audio.src = result.url;
     audio.volume = volume / 100;
-    audio.onended = () => {
+    audio.onended = async () => {
       if (requestId !== playRequestRef.current) return;
       if (sleepAtTrackEndRef.current) {
         sleepAtTrackEndRef.current = false;
@@ -434,6 +470,26 @@ export default function App() {
       }
       const latestQueue = queueRef.current;
       const latestIndex = currentRef.current;
+      if (myWaveModeRef.current) {
+        const finishedTrack = latestQueue[latestIndex];
+        if (finishedTrack?.id) void window.lumen?.radioFeedback({ event: "trackFinished", trackId: finishedTrack.id, batchId: myWaveBatchRef.current, totalPlayedSeconds: Math.max(0, Math.round(audio.duration || currentTime)) });
+        if (latestIndex >= latestQueue.length - 1) {
+          try {
+            const more = await window.lumen?.getMyWave(finishedTrack?.id);
+            if (requestId !== playRequestRef.current) return;
+            if (more?.ok && more.tracks?.length) {
+              myWaveBatchRef.current = more.batchId || myWaveBatchRef.current;
+              const extended = [...latestQueue, ...more.tracks].slice(0, 500);
+              commitQueue(extended, latestIndex);
+              playTrack(latestIndex + 1, extended[latestIndex + 1], extended);
+            } else setPlaying(false);
+          } catch { setPlaying(false); setMessage("Не удалось продолжить Мою волну. Попробуй запустить её снова."); }
+          return;
+        }
+        const waveNext = latestIndex + 1;
+        playTrack(waveNext, latestQueue[waveNext], latestQueue);
+        return;
+      }
       if (repeatRef.current === "one") { audio.currentTime = 0; audio.play().catch(() => setPlaying(false)); return; }
       if (!latestQueue.length || latestIndex >= latestQueue.length - 1) {
         if (repeatRef.current === "all" && latestQueue.length) { playTrack(0, latestQueue[0], latestQueue); return; }
@@ -453,6 +509,7 @@ export default function App() {
       await audio.play();
       if (requestId !== playRequestRef.current) return;
       setPlaying(true);
+      if (myWaveModeRef.current) void window.lumen?.radioFeedback({ event: "trackStarted", trackId: track.id || "", batchId: myWaveBatchRef.current });
       if (trackNotifications) window.lumen?.notifyTrack({ title: track.title, artist: track.artist });
       setRecentTracks(old => [track, ...old.filter(item => item.id ? item.id !== track.id : !(item.title === track.title && item.artist === track.artist))].slice(0, 50));
     } catch (error) {
@@ -586,6 +643,10 @@ export default function App() {
   const playCollectionTrack = (collection: Track[], index: number) => { setTracks(collection); queueRef.current = collection; currentRef.current = index; playTrack(index, collection[index], collection); };
   const playAdjacent = (direction: -1 | 1) => {
     const queue = queueRef.current;
+    if (direction === 1 && myWaveModeRef.current) {
+      const currentWaveTrack = queue[currentRef.current];
+      if (currentWaveTrack?.id) void window.lumen?.radioFeedback({ event: "skip", trackId: currentWaveTrack.id, batchId: myWaveBatchRef.current, totalPlayedSeconds: Math.max(0, Math.round(audioRef.current?.currentTime || 0)) });
+    }
     const index = currentRef.current;
     if (!queue.length) return;
     if (direction === -1 && audioRef.current && audioRef.current.currentTime > 3) {
@@ -814,7 +875,7 @@ export default function App() {
     };
   }, [playbackLoading, volume, shuffle, repeatMode]);
 
-  return <div className={`app-shell theme-${theme}`}>
+  return <div className={`app-shell theme-${theme} ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
     <aside className="sidebar">
       <div className="window-controls"><span>YOUR MUSIC SPACE</span></div>
       <button className="brand" onClick={() => setActive("Слушать")}><span className="brand-mark"><Apple size={19} fill="currentColor"/></span><span className="brand-name">LUMEN</span></button>
@@ -829,10 +890,25 @@ export default function App() {
     </aside>
 
     <main className="main-panel">
-      <header className="toolbar"><div className="toolbar-navigation"><button className="toolbar-nav-button" onClick={navigateBack} disabled={navigationIndex <= 0} title="Назад (Alt + ←)" aria-label="Назад"><ArrowLeft size={17}/></button><button className="toolbar-nav-button" onClick={navigateForward} disabled={navigationIndex >= navigationStack.length - 1} title="Вперёд (Alt + →)" aria-label="Вперёд"><ArrowRight size={17}/></button></div><div className="toolbar-center"><span className="toolbar-title">LUMEN</span><span className="toolbar-separator">/</span><span>{active}</span></div><div className="toolbar-actions"><button className="theme-toggle" onClick={() => setTheme(theme === "light" ? "dark" : "light")} title={theme === "light" ? "Тёмная тема" : "Светлая тема"}>{theme === "light" ? <Moon size={16}/> : <Sun size={16}/>}</button><button className="account-button" onClick={() => { setEntity(null); setActive("Настройки"); }}><span className="account-avatar">L</span><ChevronRight size={13}/></button></div></header>
+      <header className="toolbar"><div className="toolbar-navigation"><button className="toolbar-nav-button" onClick={navigateBack} disabled={navigationIndex <= 0} title="Назад (Alt + ←)" aria-label="Назад"><ArrowLeft size={17}/></button><button className="toolbar-nav-button" onClick={navigateForward} disabled={navigationIndex >= navigationStack.length - 1} title="Вперёд (Alt + →)" aria-label="Вперёд"><ArrowRight size={17}/></button></div><div className="toolbar-center"><span className="toolbar-title">LUMEN</span><span className="toolbar-separator">/</span><span>{active}</span></div><div className="toolbar-actions"><button className="sidebar-collapse-toggle" onClick={() => setSidebarCollapsed(value => { localStorage.setItem("lumen-sidebar-collapsed", String(!value)); return !value; })} title={sidebarCollapsed ? "Показать боковую панель" : "Скрыть боковую панель"} aria-label={sidebarCollapsed ? "Показать боковую панель" : "Скрыть боковую панель"}>{sidebarCollapsed ? <PanelLeftOpen size={17}/> : <PanelLeftClose size={17}/>}</button><button className="theme-toggle" onClick={() => setTheme(theme === "light" ? "dark" : "light")} title={theme === "light" ? "Тёмная тема" : "Светлая тема"}>{theme === "light" ? <Moon size={16}/> : <Sun size={16}/>}</button><button className="account-button" onClick={() => { setEntity(null); setActive("Настройки"); }}><span className="account-avatar">L</span><ChevronRight size={13}/></button></div></header>
       <div className="content-scroll">
         {!entity && <section className="page-intro"><div><div className="eyebrow">ТВОЯ МУЗЫКА — ТВОЙ МИР</div><h1>{active}</h1><p>Музыка для каждого момента.</p></div><div className="intro-actions"><button className="round-tool"><SlidersHorizontal size={17}/></button><button className="round-tool"><MoreHorizontal size={18}/></button></div></section>}
-{active === "Поиск" && query.trim().length < 2 ? <section className="search-page search-discovery">
+{active === "Радио" ? <section className="my-wave-page">
+ <div className="my-wave-hero">
+  <div className="my-wave-hero-copy"><div className="eyebrow">ПЕРСОНАЛЬНОЕ РАДИО ЯНДЕКС МУЗЫКИ</div><h2>Моя волна</h2><p>Бесконечный поток музыки, который подстраивается под твой вкус и реакции.</p><button className="my-wave-start" onClick={startMyWave} disabled={myWaveLoading || !connected}>{myWaveLoading ? <span className="wave-spinner"/> : <Play size={16} fill="currentColor"/>}{myWaveLoading ? "Подбираем музыку…" : myWaveReady ? "Продолжить волну" : "Запустить Мою волну"}</button></div>
+  <div className="my-wave-visual"><div className="wave-orbit wave-orbit-one"/><div className="wave-orbit wave-orbit-two"/><RadioTower size={72}/><div className="wave-bars"><i/><i/><i/><i/><i/><i/><i/></div></div>
+ </div>
+ <div className="my-wave-settings">
+  <div className="my-wave-settings-heading"><div><div className="eyebrow">ПЕРСОНАЛИЗАЦИЯ</div><h2>Настройки волны</h2><p>Выбери характер музыки — Яндекс учтёт это при подборе следующих треков.</p></div><button className="my-wave-reset" onClick={()=>updateMyWaveSettings({moodEnergy:"all",diversity:"default",language:"any"})}>Сбросить</button></div>
+  <div className="my-wave-settings-grid">
+   <label><span>Настроение и энергия</span><select value={myWaveSettings.moodEnergy} onChange={e=>updateMyWaveSettings({...myWaveSettings,moodEnergy:e.target.value})}><option value="all">Любое</option><option value="fun">Весёлое</option><option value="active">Энергичное</option><option value="calm">Спокойное</option><option value="sad">Грустное</option></select></label>
+   <label><span>Разнообразие</span><select value={myWaveSettings.diversity} onChange={e=>updateMyWaveSettings({...myWaveSettings,diversity:e.target.value})}><option value="default">Баланс</option><option value="favorite">Любимое</option><option value="popular">Популярное</option><option value="discover">Незнакомое</option></select></label>
+   <label><span>Язык</span><select value={myWaveSettings.language} onChange={e=>updateMyWaveSettings({...myWaveSettings,language:e.target.value})}><option value="any">Любой</option><option value="russian">Русский</option><option value="not-russian">Не русский</option></select></label>
+  </div>
+  <p className="my-wave-hint">Оценивай треки лайком и пропускай неподходящие — рекомендации будут точнее.</p>
+ </div>
+ {myWaveReady && <div className="my-wave-now"><div className="section-title-row"><div><div className="eyebrow">ТЕКУЩАЯ ВОЛНА</div><h2>Подобрано для тебя</h2></div><button className="see-all" onClick={startMyWave}>Обновить волну <ChevronRight size={14}/></button></div><div className="my-wave-track-list">{tracks.slice(current,Math.min(tracks.length,current+8)).map((track,index)=><button key={trackKey(track)+"-"+index} onClick={()=>playTrack(current+index,track,tracks)}><span className="my-wave-track-art" style={track.cover.startsWith("http")?{backgroundImage:`url(${track.cover})`}:undefined}><Music2 size={16}/></span><span className="my-wave-track-meta"><b>{track.title}</b><small>{track.artist}</small></span><Play size={15}/></button>)}</div></div>}
+ </section> : active === "Поиск" && query.trim().length < 2 ? <section className="search-page search-discovery">
  <div className="section-title-row"><div><div className="eyebrow">ПОИСК</div><h2>Найди свою музыку</h2><p>Ищи песни, альбомы и исполнителей в каталоге Яндекс Музыки.</p></div></div>
  {recentSearches.length > 0 && <div className="recent-searches"><div className="recent-searches-heading"><h3>Недавние запросы</h3><button onClick={clearSearchHistory}>Очистить историю</button></div><div className="recent-search-chips">{recentSearches.map(term=><button key={term} onClick={()=>runRecentSearch(term)}><Clock3 size={14}/><span>{term}</span></button>)}</div></div>}
  </section> : active === "Поиск" && query.trim().length >= 2 ? <section className="search-page">
