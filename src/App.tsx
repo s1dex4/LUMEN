@@ -48,9 +48,10 @@ type SavedPreferences = {
   showQueue: boolean;
   trackNotifications: boolean;
   closeToTray: boolean;
+  launchAtLogin: boolean;
 };
 const readSavedPreferences = (): SavedPreferences => {
-  const defaults: SavedPreferences = { active: "Слушать", theme: "light", albumSort: "title", artistSort: "name", playlistSort: "name", librarySort: "added", showQueue: true, trackNotifications: true, closeToTray: true };
+  const defaults: SavedPreferences = { active: "Слушать", theme: "light", albumSort: "title", artistSort: "name", playlistSort: "name", librarySort: "added", showQueue: true, trackNotifications: true, closeToTray: true, launchAtLogin: false };
   try {
     const saved = JSON.parse(localStorage.getItem("lumen-preferences") || "null");
     if (!saved || typeof saved !== "object") {
@@ -67,7 +68,8 @@ const readSavedPreferences = (): SavedPreferences => {
       librarySort: ["added", "title", "artist", "album"].includes(saved.librarySort) ? saved.librarySort : defaults.librarySort,
       showQueue: typeof saved.showQueue === "boolean" ? saved.showQueue : defaults.showQueue,
       trackNotifications: typeof saved.trackNotifications === "boolean" ? saved.trackNotifications : defaults.trackNotifications,
-      closeToTray: typeof saved.closeToTray === "boolean" ? saved.closeToTray : defaults.closeToTray
+      closeToTray: typeof saved.closeToTray === "boolean" ? saved.closeToTray : defaults.closeToTray,
+      launchAtLogin: typeof saved.launchAtLogin === "boolean" ? saved.launchAtLogin : defaults.launchAtLogin
     };
   } catch { return defaults; }
 };
@@ -167,6 +169,7 @@ export default function App() {
   const [theme, setTheme] = useState<"light" | "dark">(() => initialPreferences.theme);
   const [trackNotifications, setTrackNotifications] = useState(() => initialPreferences.trackNotifications);
   const [closeToTray, setCloseToTray] = useState(() => initialPreferences.closeToTray);
+  const [launchAtLogin, setLaunchAtLogin] = useState(() => initialPreferences.launchAtLogin);
   const [liked, setLiked] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem("lumen-favorites") || "[]"); } catch { return []; } });
   const [libraryTracks, setLibraryTracks] = useState<Track[]>(demoTracks);
   const [tracks, setTracks] = useState<Track[]>(initialQueue?.tracks || demoTracks);
@@ -239,12 +242,12 @@ export default function App() {
   useEffect(() => {
     try {
       localStorage.setItem("lumen-theme", theme);
-      localStorage.setItem("lumen-preferences", JSON.stringify({ version: 1, active, theme, albumSort, artistSort, playlistSort, librarySort, showQueue, trackNotifications, closeToTray }));
+      localStorage.setItem("lumen-preferences", JSON.stringify({ version: 1, active, theme, albumSort, artistSort, playlistSort, librarySort, showQueue, trackNotifications, closeToTray, launchAtLogin }));
     } catch (error) { console.warn("[LUMEN preferences] Could not save preferences", error); }
-  }, [active, theme, albumSort, artistSort, playlistSort, librarySort, showQueue, trackNotifications, closeToTray]);
+  }, [active, theme, albumSort, artistSort, playlistSort, librarySort, showQueue, trackNotifications, closeToTray, launchAtLogin]);
   useEffect(() => {
-    window.lumen?.setDesktopPreferences({ closeToTray, trackNotifications });
-  }, [closeToTray, trackNotifications]);
+    window.lumen?.setDesktopPreferences({ closeToTray, trackNotifications, launchAtLogin });
+  }, [closeToTray, trackNotifications, launchAtLogin]);
   useEffect(() => { try { localStorage.setItem("lumen-history", JSON.stringify(recentTracks.slice(0, 50))); } catch {} }, [recentTracks]);
   useEffect(() => { try { localStorage.setItem("lumen-favorites", JSON.stringify(liked)); } catch {} }, [liked]);
   useEffect(() => {
