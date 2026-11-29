@@ -90,6 +90,7 @@ export default function App() {
     }).catch(() => {});
   }, []);
   useEffect(() => { try { localStorage.setItem("lumen-theme", theme); } catch {} }, [theme]);
+  useEffect(() => { try { localStorage.setItem("lumen-history", JSON.stringify(recentTracks.slice(0, 50))); } catch {} }, [recentTracks]);
   useEffect(() => {
     if (query.trim().length < 2) { setSearchResults([]); setSearchArtists([]); setSearchAlbums([]); return; }
     let cancelled = false;
@@ -142,6 +143,7 @@ export default function App() {
     try {
       await audio.play();
       setPlaying(true);
+      setRecentTracks(old => [track, ...old.filter(item => item.id ? item.id !== track.id : !(item.title === track.title && item.artist === track.artist))].slice(0, 50));
     } catch (error) {
       console.error("[LUMEN playback]", error);
       setPlaying(false);
