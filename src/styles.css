@@ -386,3 +386,16 @@
 .local-playlist-tools button:last-child:hover{color:#d34b55}
 .song-actions button:disabled{opacity:.25;cursor:not-allowed}
 @media(max-width:760px){.local-playlist-tools{opacity:1;top:5px;right:5px;gap:1px;padding:2px}.local-playlist-tools button{width:24px;height:24px}}
+
+
+/* Bulk library selection */
+.library-selection-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:13px;background:var(--surface)}
+.library-selection-toolbar button{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface-raised,var(--surface));color:var(--text);font:inherit;font-size:12px;cursor:pointer;transition:background .18s,border-color .18s}
+.library-selection-toolbar button:hover{border-color:var(--accent);background:var(--surface-hover,var(--surface))}
+.library-selection-toolbar .selection-toggle{font-weight:650}
+.library-selection-toolbar .selection-count{margin:0 5px;color:var(--muted);font-size:12px;font-weight:650}
+.library-selection-toolbar .selection-clear{margin-left:auto;color:var(--muted)}
+.song-row.is-selected{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.library-select-check{display:grid;place-items:center;width:30px;height:30px;border-radius:8px}
+.song-row.is-selected .library-select-check{color:var(--accent)}
+@media(max-width:700px){.library-selection-toolbar{gap:6px}.library-selection-toolbar button{font-size:11px;padding:0 8px}.library-selection-toolbar .selection-clear{margin-left:0}}
