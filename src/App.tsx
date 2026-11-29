@@ -179,6 +179,12 @@ export default function App() {
     });
     return active;
   }, [parsedLyrics, currentTime]);
+  useEffect(() => {
+    if (!showLyrics || activeLyricsIndex < 0) return;
+    const activeLine = document.querySelector(".lyrics-content .lyrics-line.active");
+    activeLine?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [showLyrics, activeLyricsIndex]);
+
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem("lumen-sidebar-collapsed") === "true");
   const [myWaveLoading, setMyWaveLoading] = useState(false);
