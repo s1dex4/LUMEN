@@ -239,7 +239,7 @@ function setupAutoUpdates() {
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 if (!hasSingleInstanceLock) app.quit();
 else app.on("second-instance", () => showMainWindow());
-if (process.platform === "win32") app.setAppUserModelId("com.s1dex4.lumen");
+if (process.platform === "win32") app.setAppUserModelId("com.lumen.musicplayer");
 
 app.whenReady().then(() => {
   if (!hasSingleInstanceLock) return;
