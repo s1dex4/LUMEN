@@ -546,6 +546,31 @@ app.whenReady().then(() => {
       return { ok: false, error: "Яндекс не принял настройки волны. Попробуй ещё раз." };
     }
   });
+  ipcMain.handle("player:get-lyrics", async (event, trackId) => {
+    if (!isTrustedRenderer(event)) throw new Error("Untrusted IPC sender.");
+    if (!fs.existsSync(tokenPath())) return { ok: false, error: "Сначала подключи Яндекс Музыку." };
+    if (!trackId || !/^\\d+$/.test(String(trackId))) return { ok: false, error: "Некорректный ID трека." };
+    try {
+      const token = safeStorage.decryptString(fs.readFileSync(tokenPath()));
+      const response = await yandexRequest(token, "/tracks/" + encodeURIComponent(trackId) + "/lyrics?format=LRC");
+      const result = response?.result || {};
+      let lyrics = typeof result.lyrics === "string" ? result.lyrics : "";
+      if (!lyrics && typeof result.downloadUrl === "string") {
+        const url = new URL(result.downloadUrl);
+        if (url.protocol !== "https:") throw new Error("Unsafe lyrics URL");
+        const downloaded = await fetch(url.toString(), { headers: { Authorization: "OAuth " + token }, signal: AbortSignal.timeout(12000) });
+        if (!downloaded.ok) throw new Error("Lyrics download HTTP " + downloaded.status);
+        lyrics = await downloaded.text();
+      }
+      if (!lyrics) return { ok: false, error: "Для этой композиции текст пока недоступен." };
+      return { ok: true, lyrics: lyrics.slice(0, 100000) };
+    } catch (error) {
+      console.warn("[LUMEN lyrics]", error);
+      if (error.status === 401 || error.status === 403) return { ok: false, error: "Яндекс отклонил запрос. Переподключи аккаунт." };
+      if (error.status === 404) return { ok: false, error: "Для этой композиции текст не найден." };
+      return { ok: false, error: "Не удалось загрузить текст песни." };
+    }
+  });
   ipcMain.handle("player:get-stream-url", async (event, trackId) => {
     if (!isTrustedRenderer(event)) throw new Error("Untrusted IPC sender.");
     if (!fs.existsSync(tokenPath())) return { ok: false, error: "Сначала подключи Яндекс Музыку." };
