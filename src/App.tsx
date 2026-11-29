@@ -137,6 +137,7 @@ export default function App() {
   const [shuffle, setShuffle] = useState(() => initialSession?.shuffle ?? false);
   const [repeatMode, setRepeatMode] = useState<"off" | "all" | "one">(() => initialSession?.repeatMode ?? "off");
   const [query, setQuery] = useState("");
+  const [recentSearches, setRecentSearches] = useState<string[]>(() => { try { const saved = JSON.parse(localStorage.getItem("lumen-search-history") || "[]"); return Array.isArray(saved) ? saved.filter((item): item is string => typeof item === "string").slice(0, 8) : []; } catch { return []; } });
   const [searchResults, setSearchResults] = useState<Track[]>([]);
   const [searchArtists, setSearchArtists] = useState<Array<{id:string;name:string;cover:string}>>([]);
   const [searchAlbums, setSearchAlbums] = useState<Array<{id:string;title:string;artist:string;cover:string}>>([]);
@@ -251,6 +252,18 @@ export default function App() {
   }, [tracks, current, volume, shuffle, repeatMode]);
 
   useEffect(() => {
+    try { localStorage.setItem("lumen-search-history", JSON.stringify(recentSearches.slice(0, 8))); } catch {}
+  }, [recentSearches]);
+
+  const runRecentSearch = (term: string) => {
+    setQuery(term);
+    setEntity(null);
+    setActive("Поиск");
+    searchInputRef.current?.focus();
+  };
+  const clearSearchHistory = () => setRecentSearches([]);
+
+  useEffect(() => {
     const requestId = ++searchRequestRef.current;
     const searchTerm = query.trim();
     if (searchTerm.length < 2) {
@@ -271,6 +284,7 @@ export default function App() {
         const result = await window.lumen.searchMusic(searchTerm);
         if (cancelled || requestId !== searchRequestRef.current) return;
         if (result.ok) {
+          setRecentSearches(previous => [searchTerm, ...previous.filter(item => item.toLocaleLowerCase() !== searchTerm.toLocaleLowerCase())].slice(0, 8));
           setSearchResults(result.tracks || []);
           setSearchArtists(result.artists || []);
           setSearchAlbums(result.albums || []);
@@ -635,7 +649,7 @@ export default function App() {
     <aside className="sidebar">
       <div className="window-controls"><span>YOUR MUSIC SPACE</span></div>
       <button className="brand" onClick={() => setActive("Слушать")}><span className="brand-mark"><Apple size={19} fill="currentColor"/></span><span className="brand-name">LUMEN</span></button>
-      <label className="search-box"><Search size={15}/><input ref={searchInputRef} value={query} onChange={e => { setQuery(e.target.value); setEntity(null); setActive(e.target.value ? "Поиск" : "Слушать"); }} onFocus={() => { if (query) setActive("Поиск"); }} placeholder="Поиск музыки, артистов, альбомов"/><kbd>⌘ F</kbd></label>
+      <label className="search-box"><Search size={15}/><input ref={searchInputRef} value={query} onChange={e => { setQuery(e.target.value); setEntity(null); setActive(e.target.value ? "Поиск" : "Слушать"); }} onFocus={() => { if (query) setActive("Поиск"); }} placeholder="Поиск музыки, артистов, альбомов"/>{query && <button className="search-clear" onClick={() => { setQuery(""); setActive("Поиск"); searchInputRef.current?.focus(); }} aria-label="Очистить поиск"><X size={14}/></button>}<kbd>⌘ F</kbd></label>
       <div className="side-label">APPLE MUSIC</div>
       <nav className="side-nav">{mainNav.map(item => <button key={item.label} className={active === item.label ? "active" : ""} onClick={() => { setEntity(null); setActive(item.label); }}><item.icon size={17}/><span>{item.label}</span></button>)}</nav>
       <div className="side-label library-label">МЕДИАТЕКА</div>
@@ -649,7 +663,10 @@ export default function App() {
       <header className="toolbar"><div className="toolbar-navigation"><button className="toolbar-nav-button" onClick={navigateBack} disabled={navigationIndex <= 0} title="Назад (Alt + ←)" aria-label="Назад"><ArrowLeft size={17}/></button><button className="toolbar-nav-button" onClick={navigateForward} disabled={navigationIndex >= navigationStack.length - 1} title="Вперёд (Alt + →)" aria-label="Вперёд"><ArrowRight size={17}/></button></div><div className="toolbar-center"><span className="toolbar-title">LUMEN</span><span className="toolbar-separator">/</span><span>{active}</span></div><div className="toolbar-actions"><button className="theme-toggle" onClick={() => setTheme(theme === "light" ? "dark" : "light")} title={theme === "light" ? "Тёмная тема" : "Светлая тема"}>{theme === "light" ? <Moon size={16}/> : <Sun size={16}/>}</button><button className="account-button" onClick={() => { setEntity(null); setActive("Настройки"); }}><span className="account-avatar">L</span><ChevronRight size={13}/></button></div></header>
       <div className="content-scroll">
         {!entity && <section className="page-intro"><div><div className="eyebrow">ТВОЯ МУЗЫКА — ТВОЙ МИР</div><h1>{active}</h1><p>Музыка для каждого момента.</p></div><div className="intro-actions"><button className="round-tool"><SlidersHorizontal size={17}/></button><button className="round-tool"><MoreHorizontal size={18}/></button></div></section>}
-{active === "Поиск" && query.trim().length >= 2 ? <section className="search-page">
+{active === "Поиск" && query.trim().length < 2 ? <section className="search-page search-discovery">
+ <div className="section-title-row"><div><div className="eyebrow">ПОИСК</div><h2>Найди свою музыку</h2><p>Ищи песни, альбомы и исполнителей в каталоге Яндекс Музыки.</p></div></div>
+ {recentSearches.length > 0 && <div className="recent-searches"><div className="recent-searches-heading"><h3>Недавние запросы</h3><button onClick={clearSearchHistory}>Очистить историю</button></div><div className="recent-search-chips">{recentSearches.map(term=><button key={term} onClick={()=>runRecentSearch(term)}><Clock3 size={14}/><span>{term}</span><ArrowUpLeft size={13}/></button>)}</div></div>}
+ </section> : active === "Поиск" && query.trim().length >= 2 ? <section className="search-page">
 <div className="section-title-row"><div><div className="eyebrow">ЯНДЕКС МУЗЫКА</div><h2>Результаты поиска</h2><p>{searchLoading ? "Ищем музыку…" : `По запросу «${query}»`}</p></div></div>
 {searchLoading && <div className="search-loading"><span className="player-spinner"/> Ищем треки, альбомы и исполнителей</div>}
 {!searchLoading && searchArtists.length > 0 && <><div className="section-title-row search-subhead"><h3>Исполнители</h3></div><div className="search-entity-grid">{searchArtists.map(artist => <button className="search-entity" key={artist.id} onClick={() => openEntity("artist", artist.id)}><span className="search-entity-art" style={artist.cover ? {backgroundImage:`url(${artist.cover})`} : undefined}/><b>{artist.name}</b><small>Исполнитель</small></button>)}</div></>}
