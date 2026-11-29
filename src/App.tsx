@@ -164,6 +164,7 @@ export default function App() {
   const [showQueue, setShowQueue] = useState(() => initialPreferences.showQueue);
   const [showLyrics, setShowLyrics] = useState(false);
   const [lyricsText, setLyricsText] = useState("");
+  const [lyricsFormat, setLyricsFormat] = useState<"LRC" | "TEXT" | "">("");
   const [lyricsLoading, setLyricsLoading] = useState(false);
   const [lyricsError, setLyricsError] = useState("");
   const parsedLyrics = useMemo(() => lyricsText.split(/\r?\n/).map((line) => {
@@ -811,6 +812,7 @@ export default function App() {
     setLyricsLoading(true);
     setLyricsError("");
     setLyricsText("");
+    setLyricsFormat("");
     if (!activeTrack.id || !window.lumen?.getLyrics) {
       setLyricsLoading(false);
       setLyricsError("Текст доступен только для треков из подключённого каталога Яндекс Музыки.");
@@ -818,7 +820,7 @@ export default function App() {
     }
     window.lumen.getLyrics(activeTrack.id).then(result => {
       if (cancelled) return;
-      if (result.ok && result.lyrics) setLyricsText(result.lyrics);
+      if (result.ok && result.lyrics) { setLyricsText(result.lyrics); setLyricsFormat(result.format || "TEXT"); }
       else setLyricsError(result.error || "Текст песни недоступен.");
     }).catch(() => {
       if (!cancelled) setLyricsError("Не удалось загрузить текст песни.");
@@ -1139,7 +1141,7 @@ export default function App() {
 
         {showLyrics && <aside className="now-lyrics-panel">
           <div className="lyrics-heading"><div><div className="eyebrow">NOW PLAYING</div><h3>Текст песни</h3></div><button onClick={() => setShowLyrics(false)} title="Закрыть текст"><X size={17}/></button></div>
-          <div className="lyrics-track-label">{activeTrack.title} · {activeTrack.artist}</div>
+          <div className="lyrics-track-label">{activeTrack.title} · {activeTrack.artist}<span className="lyrics-format-label">{lyricsFormat === "LRC" ? "СИНХРОНИЗИРОВАННЫЙ ТЕКСТ" : lyricsFormat === "TEXT" ? "ТЕКСТ ПЕСНИ" : ""}</span></div>
           <div className="lyrics-content">
             {lyricsLoading ? <div className="lyrics-message">Загружаем текст…</div> : lyricsError ? <div className="lyrics-message">{lyricsError}</div> : parsedLyrics.length ? parsedLyrics.map((line,index) => <p key={index} className={line.time !== null && index === activeLyricsIndex ? "lyrics-line active" : "lyrics-line"}>{line.text}</p>) : <div className="lyrics-message">Текст для этой композиции недоступен.</div>}
           </div>
