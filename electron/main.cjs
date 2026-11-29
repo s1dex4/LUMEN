@@ -2,10 +2,20 @@ const { app, BrowserWindow, ipcMain, safeStorage, dialog, shell, globalShortcut,
 const path = require("node:path");
 const fs = require("node:fs");
 const crypto = require("node:crypto");
+const { pathToFileURL } = require("node:url");
 const { autoUpdater } = require("electron-updater");
 
 const isDev = !app.isPackaged;
 const tokenPath = () => path.join(app.getPath("userData"), "auth.bin");
+
+function isTrustedRenderer(event) {
+  return Boolean(
+    mainWindow &&
+    !mainWindow.isDestroyed() &&
+    event.sender === mainWindow.webContents &&
+    event.senderFrame === mainWindow.webContents.mainFrame
+  );
+}
 let mainWindow;
 let tray;
 let isQuitting = false;
@@ -144,8 +154,14 @@ function createWindow() {
       contextIsolation: true, nodeIntegration: false, sandbox: true
     }
   });
-  if (isDev) mainWindow.loadURL("http://127.0.0.1:5173");
-  else mainWindow.loadFile(path.join(__dirname, "../dist/index.html"));
+  const appEntry = path.join(__dirname, "../dist/index.html");
+  const trustedUrl = isDev ? "http://127.0.0.1:5173/" : pathToFileURL(appEntry).href;
+  mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  mainWindow.webContents.on("will-navigate", (event, navigationUrl) => {
+    if (!navigationUrl.startsWith(trustedUrl)) event.preventDefault();
+  });
+  if (isDev) mainWindow.loadURL(trustedUrl);
+  else mainWindow.loadFile(appEntry);
   mainWindow.on("close", (event) => {
     if (!isQuitting && closeToTray) {
       event.preventDefault();
@@ -220,7 +236,7 @@ if (process.platform === "win32") app.setAppUserModelId("com.s1dex4.lumen");
 app.whenReady().then(() => {
   if (!hasSingleInstanceLock) return;
   ipcMain.on("desktop:set-preferences", (event, preferences) => {
-    if (!mainWindow || event.sender !== mainWindow.webContents || !preferences || typeof preferences !== "object") return;
+    if (!isTrustedRenderer(event) || !preferences || typeof preferences !== "object") return;
     if (typeof preferences.closeToTray === "boolean") closeToTray = preferences.closeToTray;
     if (typeof preferences.trackNotifications === "boolean") trackNotificationsEnabled = preferences.trackNotifications;
     if (typeof preferences.launchAtLogin === "boolean") {
@@ -231,7 +247,7 @@ app.whenReady().then(() => {
     }
   });
   ipcMain.on("desktop:notify-track", (event, track) => {
-    if (!mainWindow || event.sender !== mainWindow.webContents || !trackNotificationsEnabled || !Notification.isSupported()) return;
+    if (!isTrustedRenderer(event) || !trackNotificationsEnabled || !Notification.isSupported()) return;
     if (mainWindow.isFocused() || !track || typeof track !== "object") return;
     const title = typeof track.title === "string" ? track.title.trim().slice(0, 120) : "";
     const artist = typeof track.artist === "string" ? track.artist.trim().slice(0, 160) : "";
@@ -240,8 +256,8 @@ app.whenReady().then(() => {
     notification.on("click", showMainWindow);
     notification.show();
   });
-  ipcMain.on("player:update-tray-state", (_event, state) => {
-    if (!state || typeof state !== "object") return;
+  ipcMain.on("player:update-tray-state", (event, state) => {
+    if (!isTrustedRenderer(event) || !state || typeof state !== "object") return;
     trayPlayerState = {
       title: typeof state.title === "string" ? state.title.slice(0, 120) : "LUMEN",
       artist: typeof state.artist === "string" ? state.artist.slice(0, 120) : "",
@@ -250,7 +266,8 @@ app.whenReady().then(() => {
     updateTrayMenu();
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setTitle(trayPlayerState.title === "LUMEN" ? "LUMEN" : `LUMEN — ${trayPlayerState.title}`);
   });
-  ipcMain.handle("auth:save-token", async (_event, token) => {
+  ipcMain.handle("auth:save-token", async (event, token) => {
+    if (!isTrustedRenderer(event)) throw new Error("Untrusted IPC sender.");
     if (typeof token !== "string" || token.trim().length < 10) {
       return { ok: false, error: "Проверь токен: значение выглядит слишком коротким." };
     }
@@ -267,7 +284,8 @@ app.whenReady().then(() => {
       return { ok: false, error: "Не удалось связаться с Яндексом. Проверь интернет и попробуй ещё раз." };
     }
   });
-  ipcMain.handle("auth:validate-token", async () => {
+  ipcMain.handle("auth:validate-token", async (event) => {
+    if (!isTrustedRenderer(event)) throw new Error("Untrusted IPC sender.");
     if (!fs.existsSync(tokenPath())) return { ok: false, error: "Токен ещё не добавлен." };
     try {
       const token = safeStorage.decryptString(fs.readFileSync(tokenPath()));
@@ -277,7 +295,8 @@ app.whenReady().then(() => {
       return { ok: false, error: "Не удалось проверить сохранённый токен." };
     }
   });
-  ipcMain.handle("library:get", async () => {
+  ipcMain.handle("library:get", async (event) => {
+    if (!isTrustedRenderer(event)) throw new Error("Untrusted IPC sender.");
     if (!fs.existsSync(tokenPath())) return { ok: false, error: "Сначала подключи Яндекс Музыку." };
     try {
       const token = safeStorage.decryptString(fs.readFileSync(tokenPath()));
@@ -335,7 +354,8 @@ app.whenReady().then(() => {
       return { ok: false, error: "Не удалось загрузить медиатеку. Попробуй обновить её позже." };
     }
   });
-  ipcMain.handle("catalog:get-entity", async (_event, kind, id) => {
+  ipcMain.handle("catalog:get-entity", async (event, kind, id) => {
+    if (!isTrustedRenderer(event)) throw new Error("Untrusted IPC sender.");
     if (!["playlist", "album", "artist"].includes(kind) || !/^\d+$/.test(String(id))) return { ok: false, error: "Некорректный запрос." };
     if (!fs.existsSync(tokenPath())) return { ok: false, error: "Сначала подключи Яндекс Музыку." };
     try {
@@ -380,7 +400,8 @@ app.whenReady().then(() => {
       return { ok: false, error: "Не удалось открыть страницу. Попробуй ещё раз." };
     }
   });
-  ipcMain.handle("catalog:search", async (_event, query) => {
+  ipcMain.handle("catalog:search", async (event, query) => {
+    if (!isTrustedRenderer(event)) throw new Error("Untrusted IPC sender.");
     const text = typeof query === "string" ? query.trim().slice(0, 100) : "";
     if (text.length < 2) return { ok: true, tracks: [] };
     if (!fs.existsSync(tokenPath())) return { ok: false, error: "Сначала подключи Яндекс Музыку." };
@@ -398,7 +419,8 @@ app.whenReady().then(() => {
       return { ok: false, error: "Не удалось выполнить поиск. Попробуй ещё раз." };
     }
   });
-  ipcMain.handle("player:get-stream-url", async (_event, trackId) => {
+  ipcMain.handle("player:get-stream-url", async (event, trackId) => {
+    if (!isTrustedRenderer(event)) throw new Error("Untrusted IPC sender.");
     if (!fs.existsSync(tokenPath())) return { ok: false, error: "Сначала подключи Яндекс Музыку." };
     if (!trackId || !/^\d+$/.test(String(trackId))) return { ok: false, error: "Некорректный ID трека." };
     try {
@@ -430,12 +452,17 @@ app.whenReady().then(() => {
       return { ok: false, error: "Не удалось получить аудиопоток. Возможно, трек недоступен или нужна подписка." };
     }
   });
-  ipcMain.handle("auth:has-token", async () => fs.existsSync(tokenPath()));
-  ipcMain.handle("auth:open-token-help", async () => {
+  ipcMain.handle("auth:has-token", async (event) => {
+    if (!isTrustedRenderer(event)) throw new Error("Untrusted IPC sender.");
+    return fs.existsSync(tokenPath());
+  });
+  ipcMain.handle("auth:open-token-help", async (event) => {
+    if (!isTrustedRenderer(event)) throw new Error("Untrusted IPC sender.");
     await shell.openExternal("https://ym-token.marshal.dev/");
     return { ok: true };
   });
-  ipcMain.handle("auth:clear-token", async () => {
+  ipcMain.handle("auth:clear-token", async (event) => {
+    if (!isTrustedRenderer(event)) throw new Error("Untrusted IPC sender.");
     if (fs.existsSync(tokenPath())) fs.unlinkSync(tokenPath());
     return { ok: true };
   });
