@@ -22,6 +22,19 @@ const readSavedQueue = (): { tracks: Track[]; current: number } | null => {
     return { tracks, current };
   } catch { return null; }
 };
+type SavedSession = { queue: Track[]; current: number; trackId: string; position: number; volume: number; shuffle: boolean; repeatMode: "off" | "all" | "one" };
+const readSavedSession = (): SavedSession | null => {
+  try {
+    const saved = JSON.parse(localStorage.getItem("lumen-session") || "null");
+    if (!Array.isArray(saved?.queue)) return null;
+    const queue = saved.queue.filter((track: Track) => track && typeof track.id === "string" && track.id.length > 0).slice(0, 500);
+    if (!queue.length) return null;
+    const current = Number.isInteger(saved.current) ? Math.max(0, Math.min(saved.current, queue.length - 1)) : 0;
+    const volume = Number.isFinite(saved.volume) ? Math.max(0, Math.min(100, saved.volume)) : 68;
+    const repeatMode = saved.repeatMode === "all" || saved.repeatMode === "one" ? saved.repeatMode : "off";
+    return { queue, current, trackId: typeof saved.trackId === "string" ? saved.trackId : queue[current]?.id || "", position: Number.isFinite(saved.position) ? Math.max(0, saved.position) : 0, volume, shuffle: Boolean(saved.shuffle), repeatMode };
+  } catch { return null; }
+};
 
 const mixes = [
   { name: "Избранное", detail: "Треки, которые тебе нравятся", cover: "mix-love" },
@@ -40,17 +53,20 @@ export default function App() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const playRequestRef = useRef(0);
-  const initialQueue = useMemo(() => readSavedQueue(), []);
+  const initialSession = useMemo(() => readSavedSession(), []);
+  const initialQueue = useMemo(() => initialSession ? { tracks: initialSession.queue, current: initialSession.current } : readSavedQueue(), [initialSession]);
   const queueRef = useRef<Track[]>(initialQueue?.tracks || demoTracks);
   const currentRef = useRef(initialQueue?.current || 0);
+  const resumePositionRef = useRef<{trackId:string;position:number}|null>(initialSession?.trackId && initialSession.position > 1 ? {trackId:initialSession.trackId,position:initialSession.position} : null);
+  const lastSessionSaveRef = useRef(0);
   const repeatRef = useRef<"off" | "all" | "one">("off");
   const shuffleRef = useRef(false);
   const [current, setCurrent] = useState(initialQueue?.current || 0);
   const [showNowPlaying, setShowNowPlaying] = useState(false);
   const [showQueue, setShowQueue] = useState(true);
   const [draggedQueueIndex, setDraggedQueueIndex] = useState<number | null>(null);
-  const [shuffle, setShuffle] = useState(false);
-  const [repeatMode, setRepeatMode] = useState<"off" | "all" | "one">("off");
+  const [shuffle, setShuffle] = useState(() => initialSession?.shuffle ?? false);
+  const [repeatMode, setRepeatMode] = useState<"off" | "all" | "one">(() => initialSession?.repeatMode ?? "off");
   const [query, setQuery] = useState("");
   const [searchResults, setSearchResults] = useState<Track[]>([]);
   const [searchArtists, setSearchArtists] = useState<Array<{id:string;name:string;cover:string}>>([]);
@@ -61,7 +77,7 @@ export default function App() {
   const [connected, setConnected] = useState(false);
   const [accountLogin, setAccountLogin] = useState("");
   const [message, setMessage] = useState("");
-  const [volume, setVolume] = useState(68);
+  const [volume, setVolume] = useState(() => initialSession?.volume ?? 68);
   const lastAudibleVolumeRef = useRef(68);
   const [libraryFilter, setLibraryFilter] = useState("");
   const [historyFilter, setHistoryFilter] = useState("");
@@ -132,8 +148,20 @@ export default function App() {
   useEffect(() => {
     queueRef.current = tracks;
     currentRef.current = current;
-    try { localStorage.setItem("lumen-queue", JSON.stringify({ tracks: tracks.slice(0, 500), current: Math.min(current, Math.max(0, tracks.length - 1)) })); } catch {}
-  }, [tracks, current]);
+    const persist = () => {
+      const safeQueue = tracks.filter(track => track && typeof track.id === "string" && track.id.length > 0).slice(0, 500);
+      const safeCurrent = Math.min(current, Math.max(0, safeQueue.length - 1));
+      const active = safeQueue[safeCurrent];
+      const position = audioRef.current?.currentTime || 0;
+      try {
+        localStorage.setItem("lumen-queue", JSON.stringify({ tracks: tracks.slice(0, 500), current: Math.min(current, Math.max(0, tracks.length - 1)) }));
+        localStorage.setItem("lumen-session", JSON.stringify({ queue: safeQueue, current: safeCurrent, trackId: active?.id || "", position, volume, shuffle, repeatMode }));
+      } catch {}
+    };
+    persist();
+    window.addEventListener("pagehide", persist);
+    return () => window.removeEventListener("pagehide", persist);
+  }, [tracks, current, volume, shuffle, repeatMode]);
 
   useEffect(() => {
     if (query.trim().length < 2) { setSearchResults([]); setSearchArtists([]); setSearchAlbums([]); return; }
@@ -178,6 +206,19 @@ export default function App() {
     }
     const audio = audioRef.current || new Audio();
     audioRef.current = audio;
+    const resumeAt = resumePositionRef.current?.trackId === track.id ? resumePositionRef.current.position : 0;
+    resumePositionRef.current = null;
+    if (resumeAt > 1) {
+      const restorePosition = () => {
+        if (requestId !== playRequestRef.current) return;
+        try {
+          const maxPosition = Number.isFinite(audio.duration) ? Math.max(0, audio.duration - 1) : resumeAt;
+          audio.currentTime = Math.min(resumeAt, maxPosition);
+          setCurrentTime(audio.currentTime);
+        } catch {}
+      };
+      audio.addEventListener("loadedmetadata", restorePosition, { once: true });
+    }
     audio.src = result.url;
     audio.volume = volume / 100;
     audio.onended = () => {
@@ -372,16 +413,37 @@ export default function App() {
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
-    const update = () => { setCurrentTime(audio.currentTime || 0); setDuration(audio.duration || 0); };
+    const savePosition = () => {
+      const queue = queueRef.current;
+      const index = currentRef.current;
+      const active = queue[index];
+      if (!active?.id) return;
+      try {
+        localStorage.setItem("lumen-session", JSON.stringify({
+          queue: queue.slice(0, 500), current: index, trackId: active.id,
+          position: audio.currentTime || 0, volume, shuffle, repeatMode
+        }));
+      } catch {}
+    };
+    const update = () => {
+      setCurrentTime(audio.currentTime || 0);
+      setDuration(audio.duration || 0);
+      if (Date.now() - lastSessionSaveRef.current > 4000) {
+        lastSessionSaveRef.current = Date.now();
+        savePosition();
+      }
+    };
     audio.addEventListener("timeupdate", update);
     audio.addEventListener("loadedmetadata", update);
     audio.addEventListener("durationchange", update);
+    audio.addEventListener("pause", savePosition);
     return () => {
       audio.removeEventListener("timeupdate", update);
       audio.removeEventListener("loadedmetadata", update);
       audio.removeEventListener("durationchange", update);
+      audio.removeEventListener("pause", savePosition);
     };
-  }, [playbackLoading]);
+  }, [playbackLoading, volume, shuffle, repeatMode]);
 
   return <div className={`app-shell theme-${theme}`}>
     <aside className="sidebar">
