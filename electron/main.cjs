@@ -549,7 +549,7 @@ app.whenReady().then(() => {
   ipcMain.handle("player:get-lyrics", async (event, trackId) => {
     if (!isTrustedRenderer(event)) throw new Error("Untrusted IPC sender.");
     if (!fs.existsSync(tokenPath())) return { ok: false, error: "Сначала подключи Яндекс Музыку." };
-    if (!trackId || !/^\\d+$/.test(String(trackId))) return { ok: false, error: "Некорректный ID трека." };
+    if (!trackId || !/^\d+$/.test(String(trackId))) return { ok: false, error: "Некорректный ID трека." };
     try {
       const token = safeStorage.decryptString(fs.readFileSync(tokenPath()));
       let lastError = null;
