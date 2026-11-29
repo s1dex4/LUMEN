@@ -111,7 +111,7 @@ export default function App() {
     const queue = queueOverride || tracks;
     const track = trackOverride || queue[index];
     if (!track) return;
-    if (queueOverride) queueRef.current = queue;
+    queueRef.current = queue;
     currentRef.current = index;
     if (!track.id) {
       setPlaybackError("Этот демонстрационный трек нельзя воспроизвести. Обнови медиатеку Яндекс Музыки.");
