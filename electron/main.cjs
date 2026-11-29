@@ -17,6 +17,8 @@ function isTrustedRenderer(event) {
   );
 }
 let mainWindow;
+let miniPlayerWindow;
+let miniPlayerState = { title: "LUMEN", artist: "", cover: "", playing: false, currentTime: 0, duration: 0 };
 let tray;
 let isQuitting = false;
 let closeToTray = true;
@@ -144,7 +146,35 @@ async function validateYandexToken(token) {
   };
 }
 
-function createWindow() {
+function createMiniPlayer() {
+  if (miniPlayerWindow && !miniPlayerWindow.isDestroyed()) {
+    miniPlayerWindow.show();
+    miniPlayerWindow.focus();
+    return;
+  }
+  miniPlayerWindow = new BrowserWindow({
+    width: 470, height: 116, minWidth: 380, maxWidth: 620, minHeight: 116, maxHeight: 116,
+    show: false, frame: false, resizable: true, minimizable: true, maximizable: false,
+    alwaysOnTop: true, skipTaskbar: true, transparent: false, backgroundColor: "#f4f4f5",
+    title: "LUMEN MiniPlayer",
+    webPreferences: {
+      preload: path.join(__dirname, "mini-player-preload.cjs"),
+      contextIsolation: true, nodeIntegration: false, sandbox: true
+    }
+  });
+  miniPlayerWindow.setMenuBarVisibility(false);
+  miniPlayerWindow.loadFile(path.join(__dirname, "mini-player.html"));
+  miniPlayerWindow.once("ready-to-show", () => {
+    if (!miniPlayerWindow || miniPlayerWindow.isDestroyed()) return;
+    miniPlayerWindow.webContents.send("mini-player:state", miniPlayerState);
+    miniPlayerWindow.show();
+  });
+  miniPlayerWindow.on("closed", () => { miniPlayerWindow = null; });
+}
+function openMiniPlayer() {
+  createMiniPlayer();
+}
+\nfunction createWindow() {
   mainWindow = new BrowserWindow({
     width: 1440, height: 900, minWidth: 1050, minHeight: 680,
     backgroundColor: "#f5f5f7", title: "LUMEN",
@@ -263,6 +293,34 @@ app.whenReady().then(() => {
     const notification = new Notification({ title, body: artist || "LUMEN", silent: true });
     notification.on("click", showMainWindow);
     notification.show();
+  });
+  ipcMain.handle("mini-player:open", (event) => {
+    if (!isTrustedRenderer(event)) throw new Error("Untrusted IPC sender.");
+    openMiniPlayer();
+    return { ok: true };
+  });
+  ipcMain.on("mini-player:update-state", (event, state) => {
+    if (!isTrustedRenderer(event) || !state || typeof state !== "object") return;
+    miniPlayerState = {
+      title: typeof state.title === "string" ? state.title.slice(0, 120) : "LUMEN",
+      artist: typeof state.artist === "string" ? state.artist.slice(0, 160) : "",
+      cover: typeof state.cover === "string" && state.cover.startsWith("https://") ? state.cover.slice(0, 2048) : "",
+      playing: state.playing === true,
+      currentTime: Number.isFinite(state.currentTime) ? Math.max(0, Math.min(86400, state.currentTime)) : 0,
+      duration: Number.isFinite(state.duration) ? Math.max(0, Math.min(86400, state.duration)) : 0
+    };
+    if (miniPlayerWindow && !miniPlayerWindow.isDestroyed()) miniPlayerWindow.webContents.send("mini-player:state", miniPlayerState);
+  });
+  ipcMain.on("mini-player:command", (event, command) => {
+    if (!miniPlayerWindow || event.sender !== miniPlayerWindow.webContents) return;
+    if (command === "close") { miniPlayerWindow.close(); return; }
+    if (command === "expand") {
+      miniPlayerWindow.hide();
+      showMainWindow();
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("player:media-command", "open-now-playing");
+      return;
+    }
+    if (["toggle", "next", "previous"].includes(command)) sendPlayerCommand(command);
   });
   ipcMain.on("player:update-tray-state", (event, state) => {
     if (!isTrustedRenderer(event) || !state || typeof state !== "object") return;
