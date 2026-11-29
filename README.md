@@ -1,22 +1,44 @@
-# LUMEN — Music Player
+# LUMEN
 
-Windows desktop music player built with Electron, React, TypeScript and Vite.
+LUMEN is a Windows desktop music player built with Electron, React, TypeScript and Vite. Its interface is inspired by the focused, album-art-led experience of Apple Music on macOS, with a connection to the Yandex Music API.
 
-## Design update
-Apple Music-inspired desktop interface with a compact library sidebar, album-art-led home screen, playlist tiles, track table, bottom playback dock, and persistent light/dark theme switch.
+## Features
 
-## Run locally
+- Yandex Music account connection with token validation and encrypted local storage through Electron `safeStorage`.
+- Personal library, playlists, album and artist pages, and catalog search.
+- Audio streaming, playback history and favorites.
+- Now Playing view, editable playback queue, drag-and-drop ordering, and repeat/shuffle modes.
+- Keyboard shortcuts and Windows media-key integration.
+- Persistent playback session, volume, theme, queue, favorites and listening history.
+- Windows installer and in-app update delivery through GitHub Releases.
+
+## Requirements
+
+- Windows 10 or later for the packaged desktop experience.
+- Node.js 22 or later and npm for development.
+- A valid Yandex Music token and an account with access to the requested audio.
+
+## Development
+
 ```bash
 npm install
 npm run dev
 ```
 
-## Build
+## Verification and build
+
 ```bash
+npm run typecheck
 npm run build
 npm run dist
 ```
-The Windows NSIS installer is generated in `release/`.
 
-## Integration status
-This is a visual/UI update. Sample tracks are placeholders and do not play audio yet. The Yandex Music token is stored locally through Electron `safeStorage`, but this UI does not validate the token or load the real account library. Real API integration and audio playback remain separate implementation steps. Never commit or share your token.
+The Windows NSIS installer is written to `release/`.
+
+## Releases and updates
+
+Published Windows releases use `electron-updater` and GitHub Releases. The installed application checks for updates automatically and offers to restart when an update has downloaded. The first installation must be performed with a published installer; subsequent compatible releases can be installed through the updater.
+
+## Account security
+
+The Yandex token is validated before it is saved and is stored locally using Electron `safeStorage`. Do not commit tokens, credentials, or personal account data to this repository. The app does not upload its local playback history, favorites, or settings to this repository.
