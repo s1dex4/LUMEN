@@ -168,7 +168,7 @@ export default function App() {
       const active = safeQueue[safeCurrent];
       const position = playingTrackIdRef.current === active?.id
         ? audioRef.current?.currentTime || 0
-        : initialSession?.trackId === active?.id ? initialSession.position : 0;
+        : initialSession?.trackId === active?.id ? initialSession?.position ?? 0 : 0;
       try {
         localStorage.setItem("lumen-queue", JSON.stringify({ tracks: tracks.slice(0, 500), current: Math.min(current, Math.max(0, tracks.length - 1)) }));
         localStorage.setItem("lumen-session", JSON.stringify({ queue: safeQueue, current: safeCurrent, trackId: active?.id || "", position, volume, shuffle, repeatMode }));
