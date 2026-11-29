@@ -18,6 +18,6 @@ interface Window {
     updateMiniPlayerState: (state:{title:string;artist:string;cover:string;playing:boolean;currentTime:number;duration:number}) => void;
     setDesktopPreferences: (preferences:{closeToTray:boolean;trackNotifications:boolean;launchAtLogin:boolean}) => void;
     notifyTrack: (track:{title:string;artist:string}) => void;
-    onMediaCommand: (callback: (command:"toggle"|"next"|"previous") => void) => () => void;
+    onMediaCommand: (callback: (command:"toggle"|"next"|"previous"|"open-now-playing") => void) => () => void;
   }
 }
