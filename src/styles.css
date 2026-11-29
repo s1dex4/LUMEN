@@ -633,3 +633,65 @@ kbd{font-size:9px;border:0;background:var(--line);border-radius:4px;padding:2px 
  .home-hero-copy h2{font-size:30px}
  .home-hero-visual{right:-55px;opacity:.5}
 }
+
+
+/* LUMEN Listen Now: content-first macOS Music layout */
+.home-hero,.home-overview,.home-shortcuts{display:none!important}
+.content-scroll{padding:27px 38px 38px;max-width:none}
+.page-intro{margin:0 0 28px;align-items:end}
+.page-intro .eyebrow{font-size:9px;letter-spacing:1.35px}
+.page-intro h1{font-size:30px;font-weight:720;letter-spacing:-1.25px;margin:6px 0 3px}
+.page-intro p{font-size:11px;color:var(--muted)}
+.home-section{margin-top:30px}
+.home-smart-mix{margin-top:0;padding:0;border:0;border-radius:0;background:transparent}
+.home-smart-mix .home-section-heading{margin-bottom:17px}
+.home-section-heading h2{font-size:21px;font-weight:720;letter-spacing:-.7px}
+.home-section-kicker{font-size:8px;letter-spacing:1.2px;color:var(--muted)}
+.home-recent-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+.home-recent-card{min-height:84px;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);transition:background .16s,border-color .16s}
+.home-recent-card:hover{background:var(--surface-soft);border-color:color-mix(in srgb,var(--text) 20%,var(--line))}
+.home-recent-art{width:58px;height:58px;flex-shrink:0;border-radius:5px}
+.home-recent-meta b{font-size:11px;font-weight:650}
+.home-recent-meta small{font-size:10px;color:var(--muted)}
+.home-featured-albums{margin-top:35px}
+.home-playlist-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:18px}
+.home-playlist-art{aspect-ratio:1;border-radius:7px;box-shadow:none}
+.home-playlist-card{min-width:0;text-align:left}
+.home-playlist-card>b{font-size:11px;font-weight:650;margin-top:8px}
+.home-playlist-card>small{font-size:10px;color:var(--muted)}
+.home-text-link{font-size:10px}
+.home-mix-play{border-radius:18px;padding:8px 14px;font-size:10px;box-shadow:none}
+.sidebar{padding:13px 12px 10px}
+.brand{height:48px;margin-bottom:11px}
+.search-box{margin-bottom:22px}
+.side-label,.side-playlists-head{font-size:8px;letter-spacing:1.25px}
+.side-nav button{height:33px;border-radius:6px;font-size:11px}
+.side-nav button.active{background:color-mix(in srgb,var(--accent) 13%,transparent);color:var(--accent)}
+.library-label{margin-top:22px}
+.library-nav button{height:31px}
+.side-playlists-head{margin-top:23px}
+.side-playlists>button{height:30px}
+.toolbar{height:50px;background:var(--bg);border-bottom:1px solid var(--line)}
+.toolbar-center{font-size:10px}
+.player-bar{height:86px;grid-template-columns:minmax(180px,1fr) 32px minmax(290px,1.35fr) minmax(190px,1fr);gap:10px;padding:0 22px}
+.player-track{gap:11px}
+.player-cover{width:48px;height:48px}
+.player-like{justify-self:center}
+.player-middle{max-width:420px}
+.transport{gap:23px;margin-bottom:7px}
+.transport .transport-play{width:31px;height:31px}
+.player-progress{font-size:8px}
+.player-extras{gap:9px}
+.player-extras input{width:68px}
+@media(max-width:1120px){
+ .content-scroll{padding-left:27px;padding-right:27px}
+ .home-playlist-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .player-bar{grid-template-columns:minmax(145px,1fr) 26px minmax(230px,1.25fr);padding:0 14px}
+ .player-extras{display:none}
+}
+@media(max-width:760px){
+ .content-scroll{padding:20px 17px}
+ .home-recent-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .home-playlist-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .player-bar{grid-template-columns:minmax(100px,1fr) 22px minmax(140px,1.1fr);gap:5px;padding:0 8px}
+}
