@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; script-src 'self';">
+  <title>LUMEN MiniPlayer</title>
+  <link rel="stylesheet" href="./mini-player.css">
+</head>
+<body>
+  <main class="mini" aria-label="Мини-плеер LUMEN">
+    <div class="art" id="art"><span>♫</span></div>
+    <div class="meta">
+      <strong id="title">LUMEN</strong><small id="artist">Музыка</small>
+      <div class="progress"><i id="progress"></i></div>
+    </div>
+    <div class="controls">
+      <button data-command="previous" aria-label="Предыдущий трек">|◀</button>
+      <button class="play" data-command="toggle" id="play" aria-label="Воспроизвести">▶</button>
+      <button data-command="next" aria-label="Следующий трек">▶|</button>
+    </div>
+    <button class="expand" data-command="expand" aria-label="Открыть полноэкранный плеер">⤢</button>
+    <button class="close" data-command="close" aria-label="Закрыть мини-плеер">×</button>
+  </main>
+  <script src="./mini-player.js"></script>
+</body>
+</html>
