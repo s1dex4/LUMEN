@@ -89,8 +89,9 @@ export default function App() {
       if (previous[navigationIndex] === active) return previous;
       const next = previous.slice(0, navigationIndex + 1);
       next.push(active);
-      setNavigationIndex(next.length - 1);
-      return next.slice(-40);
+      const trimmed = next.slice(-40);
+      setNavigationIndex(trimmed.length - 1);
+      return trimmed;
     });
   }, [active]);
   const navigateBack = () => {
