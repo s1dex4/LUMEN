@@ -285,9 +285,6 @@ app.whenReady().then(() => {
       } else if (kind === "album") {
         response = await yandexRequest(token, `/albums/${id}/with-tracks`);
         result = response?.result || {};
-      } else if (kind === "album") {
-        response = await yandexRequest(token, `/albums/${id}/with-tracks`);
-        result = response?.result || {};
       } else {
         const artistPages = [];
         let artistResult = {};
@@ -309,7 +306,7 @@ app.whenReady().then(() => {
       const coverUri = result.coverUri || result.ogImage || result.cover?.uri || "";
       const cover = coverUri ? (coverUri.startsWith("http") ? coverUri : `https://${coverUri}`).replace("%%", "600x600") : "";
       const title = kind === "artist" ? (result.artist?.name || result.name || "Исполнитель") : (result.title || "Без названия");
-      const subtitle = kind === "playlist" ? `${tracks.length} треков` : kind === "album" ? (result.artists || []).map(item => item.name).filter(Boolean).join(", ") : "Популярные треки";
+      const subtitle = kind === "playlist" ? `${tracks.length} треков` : kind === "album" ? (result.artists || []).map(item => item.name).filter(Boolean).join(", ") : "Треки исполнителя";
       return { ok: true, kind, id: String(id), title, subtitle, cover, tracks };
     } catch (error) {
       console.error("[LUMEN catalog entity]", error);
