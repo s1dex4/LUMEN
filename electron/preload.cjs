@@ -8,5 +8,10 @@ contextBridge.exposeInMainWorld("lumen", {
   getStreamUrl: (trackId) => ipcRenderer.invoke("player:get-stream-url", trackId),
   openTokenHelp: () => ipcRenderer.invoke("auth:open-token-help"),
   hasToken: () => ipcRenderer.invoke("auth:has-token"),
-  clearToken: () => ipcRenderer.invoke("auth:clear-token")
+  clearToken: () => ipcRenderer.invoke("auth:clear-token"),
+  onMediaCommand: (callback) => {
+    const listener = (_event, command) => callback(command);
+    ipcRenderer.on("player:media-command", listener);
+    return () => ipcRenderer.removeListener("player:media-command", listener);
+  }
 });
