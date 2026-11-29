@@ -301,8 +301,10 @@ export default function App() {
     queueRef.current = queue;
     currentRef.current = index;
     if (!track.id) {
+      setPlaybackLoading(false);
       setPlaybackError("Этот демонстрационный трек нельзя воспроизвести. Обнови медиатеку Яндекс Музыки.");
       setPlaying(false);
+      playingTrackIdRef.current = null;
       return;
     }
     if (queueOverride) setTracks(queue);
@@ -311,11 +313,24 @@ export default function App() {
     setDuration(0);
     setPlaybackLoading(true);
     setPlaybackError("");
-    const result = await window.lumen?.getStreamUrl(track.id);
+    let result: Awaited<ReturnType<NonNullable<typeof window.lumen>["getStreamUrl"]>> | undefined;
+    try {
+      result = await window.lumen?.getStreamUrl(track.id);
+    } catch (error) {
+      if (requestId !== playRequestRef.current) return;
+      console.error("[LUMEN stream]", error);
+      setPlaybackLoading(false);
+      setPlaying(false);
+      playingTrackIdRef.current = null;
+      setPlaybackError("Не удалось получить аудиопоток. Проверь подключение и попробуй ещё раз.");
+      setMessage("Не удалось получить аудиопоток. Проверь подключение и попробуй ещё раз.");
+      return;
+    }
     if (requestId !== playRequestRef.current) return;
     setPlaybackLoading(false);
     if (!result?.ok || !result.url) {
       setPlaying(false);
+      playingTrackIdRef.current = null;
       setPlaybackError(result?.error || "Не удалось получить аудиопоток.");
       setMessage(result?.error || "Не удалось получить аудиопоток.");
       return;
@@ -339,6 +354,7 @@ export default function App() {
     audio.src = result.url;
     audio.volume = volume / 100;
     audio.onended = () => {
+      if (requestId !== playRequestRef.current) return;
       const latestQueue = queueRef.current;
       const latestIndex = currentRef.current;
       if (repeatRef.current === "one") { audio.currentTime = 0; audio.play().catch(() => setPlaying(false)); return; }
@@ -350,7 +366,10 @@ export default function App() {
       playTrack(next, latestQueue[next], latestQueue);
     };
     audio.onerror = () => {
+      if (requestId !== playRequestRef.current) return;
       setPlaying(false);
+      setPlaybackLoading(false);
+      playingTrackIdRef.current = null;
       setPlaybackError("Не удалось воспроизвести поток. Попробуй другой трек.");
     };
     try {
@@ -405,8 +424,14 @@ export default function App() {
   }, [entity,entityTrackFilter,entityTrackSort]);
   const addCollectionToQueue = (collection: Track[]) => {
     if (!collection.length) return;
-    setTracks(old => [...old, ...collection]);
-    setMessage(`Добавлено в очередь: ${collection.length} ${collection.length === 1 ? "трек" : collection.length < 5 ? "трека" : "треков"}`);
+    let added = 0;
+    setTracks(old => {
+      added = Math.min(collection.length, Math.max(0, 500 - old.length));
+      const next = [...old, ...collection.slice(0, added)];
+      queueRef.current = next;
+      return next;
+    });
+    setMessage(added ? `Добавлено в очередь: ${added} ${added === 1 ? "трек" : added < 5 ? "трека" : "треков"}${added < collection.length ? ". Достигнут лимит очереди в 500 треков." : ""}` : "Очередь достигла лимита в 500 треков.");
   };
   const entityArtistAlbums = useMemo(() => {
     if (entity?.kind !== "artist") return [];
@@ -455,7 +480,9 @@ export default function App() {
     else if (from > current && to <= current) setCurrent(value => value + 1);
   };
   const addToQueue = (track: Track) => {
+    if (tracks.length >= 500) { setMessage("Очередь достигла лимита в 500 треков."); return; }
     setTracks(old => {
+      if (old.length >= 500) return old;
       const next = [...old, track];
       queueRef.current = next;
       return next;
@@ -463,7 +490,9 @@ export default function App() {
     setMessage(`Добавлено в очередь: ${track.title}`);
   };
   const playNextInQueue = (track: Track) => {
+    if (tracks.length >= 500) { setMessage("Очередь достигла лимита в 500 треков."); return; }
     setTracks(old => {
+      if (old.length >= 500) return old;
       const next = [...old];
       next.splice(Math.min(currentRef.current + 1, next.length), 0, track);
       queueRef.current = next;
@@ -489,13 +518,30 @@ export default function App() {
   };
   const togglePlayback = async () => {
     const audio = audioRef.current;
+    if (playbackLoading) {
+      playRequestRef.current += 1;
+      setPlaybackLoading(false);
+      setPlaying(false);
+      if (audio && !audio.paused) audio.pause();
+      return;
+    }
     if (!audio || !audio.src) {
       await playTrack(current);
       return;
     }
     if (audio.paused) {
-      try { await audio.play(); setPlaying(true); }
-      catch { setPlaybackError("Не удалось продолжить воспроизведение."); }
+      const requestId = playRequestRef.current;
+      try {
+        await audio.play();
+        if (requestId !== playRequestRef.current) return;
+        setPlaying(true);
+        setPlaybackError("");
+      } catch {
+        if (requestId === playRequestRef.current) {
+          setPlaying(false);
+          setPlaybackError("Не удалось продолжить воспроизведение.");
+        }
+      }
     } else {
       audio.pause();
       setPlaying(false);
