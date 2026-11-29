@@ -472,7 +472,6 @@ export default function App() {
     if (direction === -1 && audioRef.current && audioRef.current.currentTime > 3) {
       audioRef.current.currentTime = 0;
       setCurrentTime(0);
-      if (audioRef.current.paused) togglePlayback();
       return;
     }
     const next = direction === -1
