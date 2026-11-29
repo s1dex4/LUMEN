@@ -58,6 +58,7 @@ export default function App() {
   const queueRef = useRef<Track[]>(initialQueue?.tracks || demoTracks);
   const currentRef = useRef(initialQueue?.current || 0);
   const resumePositionRef = useRef<{trackId:string;position:number}|null>(initialSession?.trackId && initialSession.position > 1 ? {trackId:initialSession.trackId,position:initialSession.position} : null);
+  const playingTrackIdRef = useRef<string | null>(null);
   const lastSessionSaveRef = useRef(0);
   const repeatRef = useRef<"off" | "all" | "one">("off");
   const shuffleRef = useRef(false);
@@ -152,7 +153,9 @@ export default function App() {
       const safeQueue = tracks.filter(track => track && typeof track.id === "string" && track.id.length > 0).slice(0, 500);
       const safeCurrent = Math.min(current, Math.max(0, safeQueue.length - 1));
       const active = safeQueue[safeCurrent];
-      const position = audioRef.current?.currentTime || 0;
+      const position = playingTrackIdRef.current === active?.id
+        ? audioRef.current?.currentTime || 0
+        : initialSession?.trackId === active?.id ? initialSession.position : 0;
       try {
         localStorage.setItem("lumen-queue", JSON.stringify({ tracks: tracks.slice(0, 500), current: Math.min(current, Math.max(0, tracks.length - 1)) }));
         localStorage.setItem("lumen-session", JSON.stringify({ queue: safeQueue, current: safeCurrent, trackId: active?.id || "", position, volume, shuffle, repeatMode }));
@@ -219,6 +222,7 @@ export default function App() {
       };
       audio.addEventListener("loadedmetadata", restorePosition, { once: true });
     }
+    playingTrackIdRef.current = track.id;
     audio.src = result.url;
     audio.volume = volume / 100;
     audio.onended = () => {
@@ -417,7 +421,7 @@ export default function App() {
       const queue = queueRef.current;
       const index = currentRef.current;
       const active = queue[index];
-      if (!active?.id) return;
+      if (!active?.id || playingTrackIdRef.current !== active.id) return;
       try {
         localStorage.setItem("lumen-session", JSON.stringify({
           queue: queue.slice(0, 500), current: index, trackId: active.id,
