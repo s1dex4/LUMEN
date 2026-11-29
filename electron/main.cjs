@@ -174,7 +174,8 @@ function createMiniPlayer() {
 function openMiniPlayer() {
   createMiniPlayer();
 }
-\nfunction createWindow() {
+
+function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1440, height: 900, minWidth: 1050, minHeight: 680,
     backgroundColor: "#f5f5f7", title: "LUMEN",
