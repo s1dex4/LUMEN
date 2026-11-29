@@ -350,3 +350,16 @@
 .collection-page .library-filter{margin:0 0 17px}
 .collection-page .section-title-row{align-items:center;gap:18px}
 @media(max-width:760px){.collection-page .section-title-row{align-items:flex-start;flex-direction:column}.collection-toolbar{justify-content:flex-start;width:100%}.collection-toolbar button{flex:1;justify-content:center}}
+
+
+/* LUMEN local playlists */
+.local-playlist-card{position:relative;min-width:0}
+.local-playlist-open{display:flex;flex-direction:column;align-items:flex-start;gap:8px;width:100%;padding:0 0 8px;text-align:left;background:transparent;color:inherit;cursor:pointer}
+.local-playlist-open .catalog-card-art{display:grid;place-items:center;width:100%;aspect-ratio:1;border-radius:12px;background:linear-gradient(145deg,var(--surface-2),var(--surface));color:var(--accent)}
+.local-playlist-open b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.local-playlist-open small{color:var(--muted);font-size:10px}
+.local-playlist-delete{position:absolute;top:8px;right:8px;display:grid;place-items:center;width:28px;height:28px;border:1px solid var(--line);border-radius:50%;background:var(--surface);color:var(--muted);opacity:0;cursor:pointer;transition:opacity .15s,color .15s}
+.local-playlist-card:hover .local-playlist-delete,.local-playlist-delete:focus-visible{opacity:1}
+.local-playlist-delete:hover{color:var(--accent)}
+.playlist-name-input{width:100%;height:44px;padding:0 13px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--text);font:inherit;font-size:13px;outline:none}
+.playlist-name-input:focus{border-color:var(--accent)}
