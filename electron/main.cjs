@@ -11,6 +11,7 @@ let tray;
 let isQuitting = false;
 let closeToTray = true;
 let trackNotificationsEnabled = true;
+let launchAtLoginEnabled = false;
 let trayPlayerState = { title: "LUMEN", artist: "Музыка готова к воспроизведению", playing: false };
 
 function sendPlayerCommand(command) {
@@ -193,6 +194,12 @@ app.whenReady().then(() => {
     if (!mainWindow || event.sender !== mainWindow.webContents || !preferences || typeof preferences !== "object") return;
     if (typeof preferences.closeToTray === "boolean") closeToTray = preferences.closeToTray;
     if (typeof preferences.trackNotifications === "boolean") trackNotificationsEnabled = preferences.trackNotifications;
+    if (typeof preferences.launchAtLogin === "boolean") {
+      launchAtLoginEnabled = preferences.launchAtLogin;
+      if (process.platform === "win32" && app.isPackaged) {
+        app.setLoginItemSettings({ openAtLogin: launchAtLoginEnabled, openAsHidden: false });
+      }
+    }
   });
   ipcMain.on("desktop:notify-track", (event, track) => {
     if (!mainWindow || event.sender !== mainWindow.webContents || !trackNotificationsEnabled || !Notification.isSupported()) return;
