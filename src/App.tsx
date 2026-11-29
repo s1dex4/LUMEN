@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Apple, Search, House, Compass, Library, ListMusic, Heart, Clock3, Settings, Play, Pause, SkipBack, SkipForward, Volume2, MoreHorizontal, Plus, ChevronRight, Radio, Sparkles, Disc3, Music2, X, ShieldCheck, Headphones, Sun, Moon, Shuffle, Repeat, Repeat1, Airplay, SlidersHorizontal, Minimize2, ChevronUp, ChevronDown, XCircle, ArrowLeft, ArrowRight, Bell, AppWindow, Upload, Download, Pencil, Copy, Check } from "lucide-react";
+import { Apple, Search, House, Compass, Library, ListMusic, Heart, Clock3, Settings, Play, Pause, SkipBack, SkipForward, Volume2, MoreHorizontal, Plus, ChevronRight, Radio, Sparkles, Disc3, Music2, X, ShieldCheck, Headphones, Sun, Moon, Shuffle, Repeat, Repeat1, Airplay, SlidersHorizontal, Minimize2, ChevronUp, ChevronDown, XCircle, ArrowLeft, ArrowRight, Bell, AppWindow, Timer, Gauge, Upload, Download, Pencil, Copy, Check } from "lucide-react";
 
 type Track = { id?: string; title: string; artist: string; album: string; albumId?: string; artistId?: string; time: string; cover: string; durationMs?: number };
 type LocalPlaylist = { id:string; title:string; tracks:Track[]; createdAt:number };
@@ -156,6 +156,9 @@ export default function App() {
   const [accountLogin, setAccountLogin] = useState("");
   const [message, setMessage] = useState("");
   const [volume, setVolume] = useState(() => initialSession?.volume ?? 68);
+  const [playbackRate, setPlaybackRate] = useState<number>(() => { const saved=Number(localStorage.getItem("lumen-playback-rate")); return [0.75,1,1.25,1.5,2].includes(saved)?saved:1; });
+  const [sleepTimerEndsAt, setSleepTimerEndsAt] = useState<number|null>(null);
+  const [sleepRemaining, setSleepRemaining] = useState(0);
   const lastAudibleVolumeRef = useRef(68);
   const [libraryFilter, setLibraryFilter] = useState("");
   const [selectedLibraryKeys, setSelectedLibraryKeys] = useState<string[]>([]);
@@ -378,6 +381,7 @@ export default function App() {
     }
     const audio = audioRef.current || new Audio();
     audioRef.current = audio;
+    audio.playbackRate = playbackRate;
     const resumeAt = resumePositionRef.current?.trackId === track.id ? resumePositionRef.current.position : 0;
     resumePositionRef.current = null;
     if (resumeAt > 1) {
@@ -642,6 +646,26 @@ export default function App() {
     if (volume > 0) lastAudibleVolumeRef.current = volume;
   }, [volume]);
   useEffect(() => {
+    if (audioRef.current) audioRef.current.playbackRate = playbackRate;
+    localStorage.setItem("lumen-playback-rate", String(playbackRate));
+  }, [playbackRate]);
+  useEffect(() => {
+    if (!sleepTimerEndsAt) { setSleepRemaining(0); return; }
+    const update = () => {
+      const remaining = Math.max(0, Math.ceil((sleepTimerEndsAt-Date.now())/1000));
+      setSleepRemaining(remaining);
+      if (remaining === 0) {
+        if (audioRef.current) audioRef.current.pause();
+        setPlaying(false);
+        setSleepTimerEndsAt(null);
+        setMessage("Таймер сна завершён. Воспроизведение остановлено.");
+      }
+    };
+    update();
+    const timer = window.setInterval(update, 1000);
+    return () => window.clearInterval(timer);
+  }, [sleepTimerEndsAt]);
+  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       const typing = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement || target?.isContentEditable;
@@ -883,7 +907,7 @@ export default function App() {
       </div>
     </main>
 
-    <footer className="player-bar"><button className="player-track" onClick={() => setShowNowPlaying(true)} title="Открыть экран воспроизведения"><div className={`player-cover ${activeTrack.cover}`} style={activeTrack.cover.startsWith("http") ? {backgroundImage:`url(${activeTrack.cover})`,backgroundSize:"cover",backgroundPosition:"center"} : undefined}>{activeTrack.cover.startsWith("http") ? null : <Music2 size={18}/>}</div><div className="player-meta"><b>{activeTrack.title}</b><span>{playbackError || activeTrack.artist}</span></div></button><button className={`player-like ${liked.includes(trackKey(activeTrack)) ? "liked" : ""}`} onClick={() => toggleLike(activeTrack)}><Heart size={17} fill={liked.includes(trackKey(activeTrack)) ? "currentColor" : "none"}/></button><div className="player-middle"><div className="transport"><button className={shuffle ? "control-active" : ""} onClick={() => setShuffle(v => !v)} title="Перемешать"><Shuffle size={16}/></button><button onClick={() => playAdjacent(-1)}><SkipBack size={18} fill="currentColor"/></button><button className="transport-play" onClick={togglePlayback} disabled={playbackLoading}>{playbackLoading ? <span className="player-spinner"/> : playing ? <Pause size={17} fill="currentColor"/> : <Play size={17} fill="currentColor"/>}</button><button onClick={() => playAdjacent(1)}><SkipForward size={18} fill="currentColor"/></button><button className={repeatMode !== "off" ? "control-active" : ""} onClick={() => setRepeatMode(mode => mode === "off" ? "all" : mode === "all" ? "one" : "off")} title={repeatMode === "off" ? "Повтор выключен" : repeatMode === "all" ? "Повтор очереди" : "Повтор текущего трека"}>{repeatMode === "one" ? <Repeat1 size={16}/> : <Repeat size={16}/>}</button></div><div className="player-progress"><span>{formatTime(currentTime)}</span><input aria-label="Позиция воспроизведения" className="progress-seek" type="range" min="0" max={duration || 0} step="1" value={Math.min(currentTime, duration || 0)} onChange={e => { const next = Number(e.target.value); if (audioRef.current) audioRef.current.currentTime = next; setCurrentTime(next); }}/><span>{duration ? formatTime(duration) : activeTrack.time}</span></div></div><div className="player-extras"><button><Airplay size={17}/></button><button onClick={() => { setShowNowPlaying(true); setShowQueue(true); }} title="Очередь"><ListMusic size={17}/></button><Volume2 size={16}/><input aria-label="Громкость" type="range" min="0" max="100" value={volume} onChange={e=>setVolume(Number(e.target.value))}/></div></footer>
+    <footer className="player-bar"><button className="player-track" onClick={() => setShowNowPlaying(true)} title="Открыть экран воспроизведения"><div className={`player-cover ${activeTrack.cover}`} style={activeTrack.cover.startsWith("http") ? {backgroundImage:`url(${activeTrack.cover})`,backgroundSize:"cover",backgroundPosition:"center"} : undefined}>{activeTrack.cover.startsWith("http") ? null : <Music2 size={18}/>}</div><div className="player-meta"><b>{activeTrack.title}</b><span>{playbackError || activeTrack.artist}</span></div></button><button className={`player-like ${liked.includes(trackKey(activeTrack)) ? "liked" : ""}`} onClick={() => toggleLike(activeTrack)}><Heart size={17} fill={liked.includes(trackKey(activeTrack)) ? "currentColor" : "none"}/></button><div className="player-middle"><div className="transport"><button className={shuffle ? "control-active" : ""} onClick={() => setShuffle(v => !v)} title="Перемешать"><Shuffle size={16}/></button><button onClick={() => playAdjacent(-1)}><SkipBack size={18} fill="currentColor"/></button><button className="transport-play" onClick={togglePlayback} disabled={playbackLoading}>{playbackLoading ? <span className="player-spinner"/> : playing ? <Pause size={17} fill="currentColor"/> : <Play size={17} fill="currentColor"/>}</button><button onClick={() => playAdjacent(1)}><SkipForward size={18} fill="currentColor"/></button><button className={repeatMode !== "off" ? "control-active" : ""} onClick={() => setRepeatMode(mode => mode === "off" ? "all" : mode === "all" ? "one" : "off")} title={repeatMode === "off" ? "Повтор выключен" : repeatMode === "all" ? "Повтор очереди" : "Повтор текущего трека"}>{repeatMode === "one" ? <Repeat1 size={16}/> : <Repeat size={16}/>}</button></div><div className="player-progress"><span>{formatTime(currentTime)}</span><input aria-label="Позиция воспроизведения" className="progress-seek" type="range" min="0" max={duration || 0} step="1" value={Math.min(currentTime, duration || 0)} onChange={e => { const next = Number(e.target.value); if (audioRef.current) audioRef.current.currentTime = next; setCurrentTime(next); }}/><span>{duration ? formatTime(duration) : activeTrack.time}</span></div></div><div className="player-extras"><button><Airplay size={17}/></button><button onClick={() => { setShowNowPlaying(true); setShowQueue(true); }} title="Очередь"><ListMusic size={17}/></button><label className="player-mini-control" title="Скорость воспроизведения"><Gauge size={14}/><select aria-label="Скорость воспроизведения" value={playbackRate} onChange={e=>setPlaybackRate(Number(e.target.value))}><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label><label className={`player-mini-control ${sleepRemaining?"timer-active":""}`} title="Таймер сна"><Timer size={14}/><select aria-label="Таймер сна" value={sleepTimerEndsAt?Math.max(1,Math.ceil(sleepRemaining/60)):0} onChange={e=>{const minutes=Number(e.target.value);setSleepTimerEndsAt(minutes?Date.now()+minutes*60000:null);}}><option value="0">Таймер</option><option value="15">15 мин</option><option value="30">30 мин</option><option value="45">45 мин</option><option value="60">60 мин</option></select></label><Volume2 size={16}/><input aria-label="Громкость" type="range" min="0" max="100" value={volume} onChange={e=>setVolume(Number(e.target.value))}/></div></footer>
 
     {showNowPlaying && <div className="now-playing-overlay">
       <div className="now-playing-backdrop" style={activeTrack.cover.startsWith("http") ? {backgroundImage:`url(${activeTrack.cover})`} : undefined}/>
@@ -898,7 +922,7 @@ export default function App() {
             <div className="now-playing-kicker"><span className="live-dot"/>{playbackLoading ? "ЗАГРУЗКА ТРЕКА" : playing ? "СЕЙЧАС ИГРАЕТ" : "ПАУЗА"}</div>
             <h2 title={activeTrack.title}>{activeTrack.title}</h2>
             <div className="now-playing-subtitle"><button onClick={() => activeTrack.artistId && openEntity("artist",activeTrack.artistId)} disabled={!activeTrack.artistId}>{activeTrack.artist}</button><span>·</span><button onClick={() => activeTrack.albumId && openEntity("album",activeTrack.albumId)} disabled={!activeTrack.albumId}>{activeTrack.album}</button></div>
-            <div className="now-playing-actions"><button className={liked.includes(trackKey(activeTrack)) ? "liked" : ""} onClick={() => toggleLike(activeTrack)} title="В избранное"><Heart size={19} fill={liked.includes(trackKey(activeTrack)) ? "currentColor" : "none"}/></button><button onClick={() => openAddTrack(activeTrack)} title="Добавить в плейлист"><ListMusic size={19}/></button><button onClick={() => addToQueue(activeTrack)} title="Добавить в конец очереди"><Plus size={19}/></button></div>
+            <div className="now-playing-actions"><button className={liked.includes(trackKey(activeTrack)) ? "liked" : ""} onClick={() => toggleLike(activeTrack)} title="В избранное"><Heart size={19} fill={liked.includes(trackKey(activeTrack)) ? "currentColor" : "none"}/></button><button onClick={() => openAddTrack(activeTrack)} title="Добавить в плейлист"><ListMusic size={19}/></button><button onClick={() => addToQueue(activeTrack)} title="Добавить в конец очереди"><Plus size={19}/></button></div><div className="now-playback-options"><label><Gauge size={14}/> Скорость<select value={playbackRate} onChange={e=>setPlaybackRate(Number(e.target.value))}><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label><label><Timer size={14}/> Таймер сна<select value={sleepTimerEndsAt?Math.max(1,Math.ceil(sleepRemaining/60)):0} onChange={e=>{const minutes=Number(e.target.value);setSleepTimerEndsAt(minutes?Date.now()+minutes*60000:null);}}><option value="0">Выкл.</option><option value="15">15 минут</option><option value="30">30 минут</option><option value="45">45 минут</option><option value="60">60 минут</option></select></label>{sleepRemaining>0&&<span className="sleep-countdown">Осталось {formatTime(sleepRemaining)}</span>}</div>
           </div>
           <div className="now-playing-controls">
             <div className="player-progress"><span>{formatTime(currentTime)}</span><input aria-label="Позиция воспроизведения" className="progress-seek" type="range" min="0" max={duration || 0} step="1" value={Math.min(currentTime,duration||0)} onChange={e=>{const v=Number(e.target.value);if(audioRef.current)audioRef.current.currentTime=v;setCurrentTime(v);}}/><span>{duration ? formatTime(duration) : activeTrack.time}</span></div>
