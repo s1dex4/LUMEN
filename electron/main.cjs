@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, safeStorage, dialog, shell, globalShortcut, Tray, Menu, nativeImage } = require("electron");
+const { app, BrowserWindow, ipcMain, safeStorage, dialog, shell, globalShortcut, Tray, Menu, nativeImage, Notification } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
 const crypto = require("node:crypto");
@@ -9,6 +9,8 @@ const tokenPath = () => path.join(app.getPath("userData"), "auth.bin");
 let mainWindow;
 let tray;
 let isQuitting = false;
+let closeToTray = true;
+let trackNotificationsEnabled = true;
 let trayPlayerState = { title: "LUMEN", artist: "Музыка готова к воспроизведению", playing: false };
 
 function sendPlayerCommand(command) {
@@ -122,7 +124,7 @@ function createWindow() {
   if (isDev) mainWindow.loadURL("http://127.0.0.1:5173");
   else mainWindow.loadFile(path.join(__dirname, "../dist/index.html"));
   mainWindow.on("close", (event) => {
-    if (!isQuitting) {
+    if (!isQuitting && closeToTray) {
       event.preventDefault();
       mainWindow.hide();
     }
@@ -187,6 +189,21 @@ function setupAutoUpdates() {
 }
 
 app.whenReady().then(() => {
+  ipcMain.on("desktop:set-preferences", (event, preferences) => {
+    if (!mainWindow || event.sender !== mainWindow.webContents || !preferences || typeof preferences !== "object") return;
+    if (typeof preferences.closeToTray === "boolean") closeToTray = preferences.closeToTray;
+    if (typeof preferences.trackNotifications === "boolean") trackNotificationsEnabled = preferences.trackNotifications;
+  });
+  ipcMain.on("desktop:notify-track", (event, track) => {
+    if (!mainWindow || event.sender !== mainWindow.webContents || !trackNotificationsEnabled || !Notification.isSupported()) return;
+    if (mainWindow.isFocused() || !track || typeof track !== "object") return;
+    const title = typeof track.title === "string" ? track.title.trim().slice(0, 120) : "";
+    const artist = typeof track.artist === "string" ? track.artist.trim().slice(0, 160) : "";
+    if (!title) return;
+    const notification = new Notification({ title, body: artist || "LUMEN", silent: true });
+    notification.on("click", showMainWindow);
+    notification.show();
+  });
   ipcMain.on("player:update-tray-state", (_event, state) => {
     if (!state || typeof state !== "object") return;
     trayPlayerState = {
@@ -397,5 +414,5 @@ app.on("will-quit", () => {
   globalShortcut.unregisterAll();
 });
 app.on("window-all-closed", () => {
-  // LUMEN remains available from the system tray until the user chooses Exit.
+  if (!closeToTray && !isQuitting) app.quit();
 });
