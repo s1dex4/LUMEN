@@ -6,7 +6,7 @@ interface Window {
     getStreamUrl: (trackId: string) => Promise<{ok:boolean; url?:string; error?:string}>;
     getCatalogEntity: (kind:"playlist"|"album"|"artist", id:string) => Promise<{ok:boolean;error?:string;kind?:string;id?:string;title?:string;subtitle?:string;cover?:string;tracks?:Array<{id:string;title:string;artist:string;album:string;albumId?:string;artistId?:string;time:string;cover:string;durationMs:number;available:boolean}>}>;
     searchMusic: (query:string) => Promise<{ok:boolean;error?:string;tracks?:Array<{id:string;title:string;artist:string;album:string;time:string;cover:string;durationMs:number;available:boolean}>;artists?:Array<{id:string;name:string;cover:string}>;albums?:Array<{id:string;title:string;artist:string;cover:string}>}>;
-    getLibrary: () => Promise<{ok:boolean; error?:string; account?:{login:string}; playlists?:Array<{id:string;title:string;trackCount:number;cover:string}>; tracks?:Array<{id:string;title:string;artist:string;album:string;time:string;durationMs:number;cover:string;available:boolean}>}>;
+    getLibrary: () => Promise<{ok:boolean; error?:string; warning?:string; account?:{login:string}; playlists?:Array<{id:string;title:string;trackCount:number;cover:string}>; tracks?:Array<{id:string;title:string;artist:string;album:string;time:string;durationMs:number;cover:string;available:boolean}>}>;
     openTokenHelp: () => Promise<{ok:boolean}>;
     hasToken: () => Promise<boolean>;
     clearToken: () => Promise<{ok:boolean}>;
