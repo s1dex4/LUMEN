@@ -399,3 +399,12 @@
 .library-select-check{display:grid;place-items:center;width:30px;height:30px;border-radius:8px}
 .song-row.is-selected .library-select-check{color:var(--accent)}
 @media(max-width:700px){.library-selection-toolbar{gap:6px}.library-selection-toolbar button{font-size:11px;padding:0 8px}.library-selection-toolbar .selection-clear{margin-left:0}}
+
+/* Unified multi-select controls for history and favorites */
+.collection-selection-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 16px;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:var(--surface)}
+.collection-selection-toolbar>button{display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface-soft);color:var(--text);font-size:11px;font-weight:600;cursor:pointer;transition:background .16s,border-color .16s}
+.collection-selection-toolbar>button:hover{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.collection-selection-toolbar>span{margin:0 4px;color:var(--muted);font-size:11px;font-weight:650}
+.collection-select-check{display:grid;place-items:center}
+.collection-select-check.selected{background:var(--accent-soft);color:var(--accent)}
+@media(max-width:760px){.collection-selection-toolbar{gap:6px;padding:8px}.collection-selection-toolbar>button{font-size:10px;padding:7px 8px}}
