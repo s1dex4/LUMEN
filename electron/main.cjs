@@ -549,26 +549,29 @@ app.whenReady().then(() => {
   ipcMain.handle("player:get-lyrics", async (event, trackId) => {
     if (!isTrustedRenderer(event)) throw new Error("Untrusted IPC sender.");
     if (!fs.existsSync(tokenPath())) return { ok: false, error: "Сначала подключи Яндекс Музыку." };
-    if (!trackId || !/^\\d+$/.test(String(trackId))) return { ok: false, error: "Некорректный ID трека." };
+    if (!trackId || !/^\d+$/.test(String(trackId))) return { ok: false, error: "Некорректный ID трека." };
     try {
       const token = safeStorage.decryptString(fs.readFileSync(tokenPath()));
-      const response = await yandexRequest(token, "/tracks/" + encodeURIComponent(trackId) + "/lyrics?format=LRC");
+      const timeStamp = Math.floor(Date.now() / 1000);
+      const sign = crypto.createHmac("sha256", "p93jhgh689SBReK6ghtw62").update(String(trackId) + String(timeStamp)).digest("base64");
+      const query = new URLSearchParams({ format: "LRC", timeStamp: String(timeStamp), sign });
+      const response = await yandexRequest(token, "/tracks/" + encodeURIComponent(trackId) + "/lyrics?" + query.toString());
       const result = response?.result || {};
       let lyrics = typeof result.lyrics === "string" ? result.lyrics : "";
       if (!lyrics && typeof result.downloadUrl === "string") {
         const url = new URL(result.downloadUrl);
         if (url.protocol !== "https:") throw new Error("Unsafe lyrics URL");
-        const downloaded = await fetch(url.toString(), { headers: { Authorization: "OAuth " + token }, signal: AbortSignal.timeout(12000) });
-        if (!downloaded.ok) throw new Error("Lyrics download HTTP " + downloaded.status);
+        const downloaded = await fetch(url.toString(), { signal: AbortSignal.timeout(12000) });
+        if (!downloaded.ok) { const error = new Error("Lyrics download HTTP " + downloaded.status); error.status = downloaded.status; throw error; }
         lyrics = await downloaded.text();
       }
-      if (!lyrics) return { ok: false, error: "Для этой композиции текст пока недоступен." };
-      return { ok: true, lyrics: lyrics.slice(0, 100000) };
+      if (!lyrics) return { ok: false, error: "Для этой композиции Яндекс не предоставил текст." };
+      return { ok: true, lyrics: lyrics.slice(0, 100000), format: "LRC" };
     } catch (error) {
       console.warn("[LUMEN lyrics]", error);
-      if (error.status === 401 || error.status === 403) return { ok: false, error: "Яндекс отклонил запрос. Переподключи аккаунт." };
+      if (error.status === 401 || error.status === 403) return { ok: false, error: "Яндекс отклонил запрос текста. Проверь подключение аккаунта." };
       if (error.status === 404) return { ok: false, error: "Для этой композиции текст не найден." };
-      return { ok: false, error: "Не удалось загрузить текст песни." };
+      return { ok: false, error: "Не удалось загрузить текст песни. Попробуй ещё раз." };
     }
   });
   ipcMain.handle("player:get-stream-url", async (event, trackId) => {
