@@ -1121,8 +1121,8 @@ export default function App() {
           <div className="lyrics-heading"><div><div className="eyebrow">NOW PLAYING</div><h3>Текст песни</h3></div><button onClick={() => setShowLyrics(false)} title="Закрыть текст"><X size={17}/></button></div>
           <div className="lyrics-track-label">{activeTrack.title} · {activeTrack.artist}</div>
           <div className="lyrics-content">
-            {lyricsLoading ? <div className="lyrics-message">Загружаем текст…</div> : lyricsError ? <div className="lyrics-message">{lyricsError}</div> : lyricsText.split(/\\r?\\n/).map((line,index) => {
-              const clean = line.replace(/^\\[\\d{2}:\\d{2}(?:\\.\\d{1,3})?\\]\\s*/, "").trim();
+            {lyricsLoading ? <div className="lyrics-message">Загружаем текст…</div> : lyricsError ? <div className="lyrics-message">{lyricsError}</div> : lyricsText.split(/\r?\n/).map((line,index) => {
+              const clean = line.replace(/^\[\d{2}:\d{2}(?:\.\d{1,3})?\]\s*/, "").trim();
               return clean ? <p key={index}>{clean}</p> : null;
             })}
           </div>
