@@ -501,7 +501,7 @@ export default function App() {
   }, [entity,libraryTracks]);
   const filtered = useMemo(() => tracks.filter(t => (t.title + t.artist + t.album).toLowerCase().includes(query.toLowerCase())), [query]);
   const sortedLibraryTracks = useMemo(() => libraryTracks.map((track,index)=>({track,index})).filter(({track}) => (track.title+" "+track.artist+" "+track.album).toLowerCase().includes(libraryFilter.trim().toLowerCase())).sort((a,b) => librarySort === "added" ? a.index-b.index : String(a.track[librarySort]).localeCompare(String(b.track[librarySort]),"ru")), [libraryTracks,libraryFilter,librarySort]);
-  const selectedLibraryTracks = useMemo(() => sortedLibraryTracks.filter(({track}) => selectedLibraryKeys.includes(trackKey(track))).map(({track}) => track), [sortedLibraryTracks,selectedLibraryKeys]);
+  const selectedLibraryTracks = useMemo(() => libraryTracks.filter(track => selectedLibraryKeys.includes(trackKey(track))), [libraryTracks,selectedLibraryKeys]);
   const allVisibleLibrarySelected = sortedLibraryTracks.length > 0 && sortedLibraryTracks.every(({track}) => selectedLibraryKeys.includes(trackKey(track)));
   useEffect(() => {
     const validKeys = new Set(libraryTracks.map(trackKey));
