@@ -244,13 +244,22 @@ app.whenReady().then(() => {
       })) : [];
 
       const likedEntries = likesResponse?.result?.library?.tracks || [];
-      const trackIds = likedEntries.slice(0, 100).map((item) => item.id).filter(Boolean);
-      let tracks = [];
-      if (trackIds.length) {
-        const ids = trackIds.map((id) => typeof id === "string" ? id : `${id.id}:${id.albumId}`).join(",");
-        const tracksResponse = await yandexRequest(token, `/tracks?track-ids=${encodeURIComponent(ids)}`);
-        tracks = (tracksResponse?.result || []).map(normalizeYandexTrack);
+      const trackIds = likedEntries.map((item) => item.id).filter(Boolean).map((id) =>
+        typeof id === "string" ? id : `${id.id}:${id.albumId}`
+      );
+      const uniqueTrackIds = [...new Set(trackIds)];
+      const trackBatches = [];
+      for (let index = 0; index < uniqueTrackIds.length; index += 50) {
+        trackBatches.push(uniqueTrackIds.slice(index, index + 50));
       }
+      const trackResults = [];
+      for (let index = 0; index < trackBatches.length; index += 4) {
+        const batchResults = await Promise.all(trackBatches.slice(index, index + 4).map((batch) =>
+          yandexRequest(token, `/tracks?track-ids=${encodeURIComponent(batch.join(","))}`)
+        ));
+        batchResults.forEach((response) => trackResults.push(...(response?.result || [])));
+      }
+      const tracks = trackResults.map(normalizeYandexTrack);
       return { ok: true, account: { login: account.login || account.display_name || "Яндекс Музыка" }, playlists, tracks };
     } catch (error) {
       console.error("[LUMEN library]", error);
@@ -276,9 +285,21 @@ app.whenReady().then(() => {
       } else if (kind === "album") {
         response = await yandexRequest(token, `/albums/${id}/with-tracks`);
         result = response?.result || {};
-      } else {
-        response = await yandexRequest(token, `/artists/${id}/tracks?page=0&pageSize=50`);
+      } else if (kind === "album") {
+        response = await yandexRequest(token, `/albums/${id}/with-tracks`);
         result = response?.result || {};
+      } else {
+        const artistPages = [];
+        let artistResult = {};
+        for (let page = 0; page < 10; page += 1) {
+          const pageResponse = await yandexRequest(token, `/artists/${id}/tracks?page=${page}&pageSize=50`);
+          const pageResult = pageResponse?.result || {};
+          if (page === 0) artistResult = pageResult;
+          const pageTracks = Array.isArray(pageResult.tracks) ? pageResult.tracks : [];
+          artistPages.push(...pageTracks);
+          if (pageTracks.length < 50) break;
+        }
+        result = { ...artistResult, tracks: artistPages };
       }
       let rawTracks = [];
       if (kind === "playlist") rawTracks = (result.tracks || []).map(item => item.track || item).filter(Boolean);
