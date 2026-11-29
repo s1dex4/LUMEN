@@ -4,7 +4,7 @@ interface Window {
     saveToken: (token: string) => Promise<{ok:boolean; error?:string; account?:{login:string; uid:number|null}}>; 
     validateToken: () => Promise<{ok:boolean; error?:string; account?:{login:string; uid:number|null}}>;
     getStreamUrl: (trackId: string) => Promise<{ok:boolean; url?:string; error?:string}>;
-    getLyrics: (trackId: string) => Promise<{ok:boolean; lyrics?:string; error?:string}>;
+    getLyrics: (trackId: string) => Promise<{ok:boolean; lyrics?:string; format?:"LRC"|"TEXT"; error?:string}>;
     getMyWave: (queueTrackId?: string) => Promise<{ok:boolean; error?:string; tracks?:Array<{id:string;title:string;artist:string;album:string;time:string;cover:string;durationMs:number;available:boolean}>; batchId?:string}>;
     radioFeedback: (feedback:{event:"radioStarted"|"trackStarted"|"trackFinished"|"skip";trackId?:string;batchId?:string;totalPlayedSeconds?:number}) => Promise<{ok:boolean}>;
     setMyWaveSettings: (settings:{moodEnergy:string;diversity:string;language:string}) => Promise<{ok:boolean;error?:string}>;
