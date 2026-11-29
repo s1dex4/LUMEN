@@ -199,6 +199,7 @@ export default function App() {
       setAccountLogin(result.account?.login || accountLogin);
       setConnected(true);
       setLibraryLoaded(true);
+      if (result.warning) setMessage(result.warning);
     } catch (error) {
       if (requestId === libraryRequestRef.current) {
         console.error("[LUMEN library]", error);
