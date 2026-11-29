@@ -422,15 +422,19 @@ export default function App() {
     const needle = entityTrackFilter.trim().toLowerCase();
     return entity.tracks.map((track,index)=>({track,index})).filter(({track}) => !needle || `${track.title} ${track.artist} ${track.album}`.toLowerCase().includes(needle)).sort((left,right) => entityTrackSort === "title" ? left.track.title.localeCompare(right.track.title,"ru") : entityTrackSort === "artist" ? left.track.artist.localeCompare(right.track.artist,"ru") : left.index-right.index).map(item=>item.track);
   }, [entity,entityTrackFilter,entityTrackSort]);
+  const commitQueue = (next: Track[], nextCurrent = currentRef.current) => {
+    const safeQueue = next.slice(0, 500);
+    const safeCurrent = safeQueue.length ? Math.max(0, Math.min(nextCurrent, safeQueue.length - 1)) : 0;
+    queueRef.current = safeQueue;
+    currentRef.current = safeCurrent;
+    setTracks(safeQueue);
+    setCurrent(safeCurrent);
+  };
   const addCollectionToQueue = (collection: Track[]) => {
     if (!collection.length) return;
-    let added = 0;
-    setTracks(old => {
-      added = Math.min(collection.length, Math.max(0, 500 - old.length));
-      const next = [...old, ...collection.slice(0, added)];
-      queueRef.current = next;
-      return next;
-    });
+    const queue = queueRef.current;
+    const added = Math.min(collection.length, Math.max(0, 500 - queue.length));
+    if (added) commitQueue([...queue, ...collection.slice(0, added)]);
     setMessage(added ? `Добавлено в очередь: ${added} ${added === 1 ? "трек" : added < 5 ? "трека" : "треков"}${added < collection.length ? ". Достигнут лимит очереди в 500 треков." : ""}` : "Очередь достигла лимита в 500 треков.");
   };
   const entityArtistAlbums = useMemo(() => {
@@ -462,59 +466,55 @@ export default function App() {
   const toggleLike = (track: Track) => { const key = trackKey(track); setLiked(old => old.includes(key) ? old.filter(x => x !== key) : [...old, key]); };
   const playCollectionTrack = (collection: Track[], index: number) => { setTracks(collection); queueRef.current = collection; currentRef.current = index; playTrack(index, collection[index], collection); };
   const playAdjacent = (direction: -1 | 1) => {
-    if (!tracks.length) return;
-    const next = direction === -1 ? (current + tracks.length - 1) % tracks.length : shuffle && tracks.length > 1 ? (current + 1 + Math.floor(Math.random() * (tracks.length - 1))) % tracks.length : (current + 1) % tracks.length;
-    playTrack(next, tracks[next], tracks);
+    const queue = queueRef.current;
+    const index = currentRef.current;
+    if (!queue.length) return;
+    if (direction === -1 && audioRef.current && audioRef.current.currentTime > 3) {
+      audioRef.current.currentTime = 0;
+      setCurrentTime(0);
+      if (audioRef.current.paused) togglePlayback();
+      return;
+    }
+    const next = direction === -1
+      ? (index + queue.length - 1) % queue.length
+      : shuffleRef.current && queue.length > 1
+        ? (index + 1 + Math.floor(Math.random() * (queue.length - 1))) % queue.length
+        : (index + 1) % queue.length;
+    playTrack(next, queue[next], queue);
   };
   const moveQueueTrack = (from: number, to: number) => {
-    if (from <= current || to <= current || from >= tracks.length || to >= tracks.length || from === to) return;
-    setTracks(old => {
-      const next = [...old];
-      const [moved] = next.splice(from, 1);
-      next.splice(to, 0, moved);
-      queueRef.current = next;
-      return next;
-    });
-    if (current === from) setCurrent(to);
-    else if (from < current && to >= current) setCurrent(value => value - 1);
-    else if (from > current && to <= current) setCurrent(value => value + 1);
+    const queue = queueRef.current;
+    const activeIndex = currentRef.current;
+    if (from <= activeIndex || to <= activeIndex || from >= queue.length || to >= queue.length || from === to) return;
+    const next = [...queue];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    commitQueue(next, activeIndex);
   };
   const addToQueue = (track: Track) => {
-    if (tracks.length >= 500) { setMessage("Очередь достигла лимита в 500 треков."); return; }
-    setTracks(old => {
-      if (old.length >= 500) return old;
-      const next = [...old, track];
-      queueRef.current = next;
-      return next;
-    });
+    const queue = queueRef.current;
+    if (queue.length >= 500) { setMessage("Очередь достигла лимита в 500 треков."); return; }
+    commitQueue([...queue, track]);
     setMessage(`Добавлено в очередь: ${track.title}`);
   };
   const playNextInQueue = (track: Track) => {
-    if (tracks.length >= 500) { setMessage("Очередь достигла лимита в 500 треков."); return; }
-    setTracks(old => {
-      if (old.length >= 500) return old;
-      const next = [...old];
-      next.splice(Math.min(currentRef.current + 1, next.length), 0, track);
-      queueRef.current = next;
-      return next;
-    });
+    const queue = queueRef.current;
+    if (queue.length >= 500) { setMessage("Очередь достигла лимита в 500 треков."); return; }
+    const next = [...queue];
+    next.splice(Math.min(currentRef.current + 1, next.length), 0, track);
+    commitQueue(next);
     setMessage(`Следующим будет: ${track.title}`);
   };
   const clearQueue = () => {
-    const keepCurrent = playing && tracks[current] ? [tracks[current]] : [];
-    queueRef.current = keepCurrent;
-    currentRef.current = 0;
-    setTracks(keepCurrent);
-    setCurrent(0);
-    setMessage(keepCurrent.length ? "Очередь очищена. Текущий трек продолжает играть." : "Очередь очищена.");
+    const active = queueRef.current[currentRef.current];
+    const keepCurrent = active ? [active] : [];
+    commitQueue(keepCurrent, 0);
+    setMessage(keepCurrent.length ? "Очередь очищена. Текущий трек сохранён." : "Очередь очищена.");
   };
   const removeQueueTrack = (index: number) => {
-    if (index <= current || index >= tracks.length) return;
-    setTracks(old => {
-      const next = old.filter((_, itemIndex) => itemIndex !== index);
-      queueRef.current = next;
-      return next;
-    });
+    const queue = queueRef.current;
+    if (index <= currentRef.current || index >= queue.length) return;
+    commitQueue(queue.filter((_, itemIndex) => itemIndex !== index));
   };
   const togglePlayback = async () => {
     const audio = audioRef.current;
