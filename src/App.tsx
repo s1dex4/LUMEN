@@ -166,6 +166,20 @@ export default function App() {
   const [lyricsText, setLyricsText] = useState("");
   const [lyricsLoading, setLyricsLoading] = useState(false);
   const [lyricsError, setLyricsError] = useState("");
+  const parsedLyrics = useMemo(() => lyricsText.split(/\r?\n/).map((line) => {
+    const match = line.match(/^\[(\d{2}):(\d{2})(?:\.(\d{1,3}))?\]\s*(.*)$/);
+    if (!match) return { time: null as number | null, text: line.trim() };
+    const fraction = match[3] ? Number("0." + match[3]) : 0;
+    return { time: Number(match[1]) * 60 + Number(match[2]) + fraction, text: match[4].trim() };
+  }).filter((line) => line.text), [lyricsText]);
+  const activeLyricsIndex = useMemo(() => {
+    let active = -1;
+    parsedLyrics.forEach((line, index) => {
+      if (line.time !== null && line.time <= currentTime) active = index;
+    });
+    return active;
+  }, [parsedLyrics, currentTime]);
+
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem("lumen-sidebar-collapsed") === "true");
   const [myWaveLoading, setMyWaveLoading] = useState(false);
   const [myWaveSettings, setMyWaveSettings] = useState({ moodEnergy: "all", diversity: "default", language: "any" });
@@ -1121,10 +1135,7 @@ export default function App() {
           <div className="lyrics-heading"><div><div className="eyebrow">NOW PLAYING</div><h3>Текст песни</h3></div><button onClick={() => setShowLyrics(false)} title="Закрыть текст"><X size={17}/></button></div>
           <div className="lyrics-track-label">{activeTrack.title} · {activeTrack.artist}</div>
           <div className="lyrics-content">
-            {lyricsLoading ? <div className="lyrics-message">Загружаем текст…</div> : lyricsError ? <div className="lyrics-message">{lyricsError}</div> : lyricsText.split(/\r?\n/).map((line,index) => {
-              const clean = line.replace(/^\[\d{2}:\d{2}(?:\.\d{1,3})?\]\s*/, "").trim();
-              return clean ? <p key={index}>{clean}</p> : null;
-            })}
+            {lyricsLoading ? <div className="lyrics-message">Загружаем текст…</div> : lyricsError ? <div className="lyrics-message">{lyricsError}</div> : parsedLyrics.length ? parsedLyrics.map((line,index) => <p key={index} className={line.time !== null && index === activeLyricsIndex ? "lyrics-line active" : "lyrics-line"}>{line.text}</p>) : <div className="lyrics-message">Текст для этой композиции недоступен.</div>}
           </div>
         </aside>}
                 {showQueue && <aside className="now-queue"><div className="queue-heading"><div><div className="eyebrow">UP NEXT</div><h3>Далее</h3></div><div className="queue-heading-actions"><span>{tracks.length} треков</span><button onClick={shuffleUpcoming} disabled={tracks.length-current<3} title="Перемешать следующие треки"><Shuffle size={12}/> Микс</button><button onClick={reverseUpcoming} disabled={tracks.length-current<3} title="Обратить порядок следующих треков">Обратить</button><button onClick={removeDuplicateUpcoming} disabled={tracks.length-current<2} title="Удалить повторяющиеся следующие треки">Без повторов</button><button onClick={clearUpcoming} disabled={tracks.length<=current+1} title="Убрать все треки после текущего">Очистить далее</button><button onClick={saveQueueAsPlaylist} disabled={!tracks.length} title="Сохранить очередь как плейлист">Сохранить</button><button onClick={clearQueue} disabled={!tracks.length} title="Очистить очередь">Очистить</button></div></div><div className="queue-list">{tracks.map((track,index)=><div key={`${track.id || track.title}-${index}`} className={`queue-row-wrap ${draggedQueueIndex === index ? "queue-row-dragging" : ""}`} draggable={index > current} onDragStart={() => setDraggedQueueIndex(index)} onDragOver={event => { if (draggedQueueIndex !== null && index > current) event.preventDefault(); }} onDrop={event => { event.preventDefault(); if (draggedQueueIndex !== null) moveQueueTrack(draggedQueueIndex,index); setDraggedQueueIndex(null); }} onDragEnd={() => setDraggedQueueIndex(null)}><button className={`queue-row ${index===current ? "selected" : ""}`} onClick={()=>playTrack(index,track,tracks)}><span className="queue-number">{index===current && playing ? "♫" : String(index+1).padStart(2,"0")}</span><span className="queue-art" style={track.cover.startsWith("http") ? {backgroundImage:`url(${track.cover})`} : undefined}>{track.cover.startsWith("http") ? null : <Music2 size={14}/>}</span><span className="queue-meta"><b>{track.title}</b><small>{index===current ? "Сейчас играет" : track.artist}</small></span><small className="queue-time">{track.time}</small></button>{index>current && <div className="queue-row-tools"><button disabled={index===current+1} title="Играть следующим" onClick={()=>moveQueueTrack(index,current+1)}><SkipForward size={14}/></button><button disabled={index===current+1} title="Переместить выше" onClick={()=>moveQueueTrack(index,index-1)}><ChevronUp size={14}/></button><button disabled={index===tracks.length-1} title="Переместить ниже" onClick={()=>moveQueueTrack(index,index+1)}><ChevronDown size={14}/></button><button title="Убрать из очереди" onClick={()=>removeQueueTrack(index)}><XCircle size={14}/></button></div>}</div>)}{!tracks.length && <div className="empty-state">Очередь пока пуста</div>}</div><div className="queue-footer"><span>ПЕРЕТАСКИВАЙ ТРЕКИ, ЧТОБЫ МЕНЯТЬ ПОРЯДОК</span><span>{repeatMode === "off" ? "ПОВТОР ВЫКЛЮЧЕН" : repeatMode === "all" ? "ПОВТОР ОЧЕРЕДИ" : "ПОВТОР ТРЕКА"}</span></div></aside>}
