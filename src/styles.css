@@ -1151,3 +1151,89 @@ kbd{font-size:9px;border:0;background:var(--line);border-radius:4px;padding:2px 
 .lyrics-content{overflow:auto;min-height:0;flex:1;padding:8px 4px 24px 0;scrollbar-width:thin;scrollbar-color:#555 transparent}
 .lyrics-content p{margin:0 0 14px;font-size:17px;line-height:1.55;font-weight:550;color:#f0f0f2;white-space:pre-wrap}
 .lyrics-message{padding:24px 8px;color:#a1a1a6;font-size:14px;line-height:1.6}
+
+
+/* LUMEN visual system refresh — neutral Apple Music desktop direction */
+.app-shell{
+  --accent:#55565b;--accent-soft:#e8e8eb;
+  --bg:#f5f5f7;--sidebar:#eeeeF0;--surface:#fff;--surface-soft:#f7f7f8;
+  --text:#1d1d1f;--muted:#77777d;--subtle:#99999f;--line:#dedee2;
+  --shadow:0 8px 28px #0000000a;
+  grid-template-columns:252px minmax(0,1fr);
+  transition:grid-template-columns .22s ease,background .2s,color .2s;
+}
+.app-shell.theme-dark{
+  --accent:#d5d5da;--accent-soft:#343438;
+  --bg:#1c1c1e;--sidebar:#242426;--surface:#2c2c2e;--surface-soft:#303034;
+  --text:#f5f5f7;--muted:#a1a1a6;--subtle:#77777d;--line:#3a3a3c;
+  --shadow:0 8px 28px #00000024;
+}
+.brand-mark{background:#1d1d1f!important;color:#fff!important;box-shadow:none!important;border-radius:8px!important}
+.theme-dark .brand-mark{background:#f5f5f7!important;color:#1d1d1f!important}
+.side-nav button.active{background:var(--accent-soft)!important;color:var(--text)!important;font-weight:650}
+.side-nav button,.settings-link{height:36px;border-radius:8px;font-size:13px}
+.library-nav button{height:34px;font-size:12px}
+.search-box{height:36px;border-radius:9px;background:var(--surface-soft);border-color:transparent;box-shadow:none}
+.search-box:focus-within{border-color:var(--subtle);background:var(--surface)}
+.toolbar{height:58px;padding:0 30px;background:var(--bg);border-bottom-color:var(--line)}
+.toolbar-center{font-size:12px}
+.toolbar-title{letter-spacing:.3px}
+.content-scroll{padding:34px 48px 26px}
+.page-intro h1{font-size:34px;letter-spacing:-1.3px;font-weight:720}
+.page-intro p{font-size:13px}
+.eyebrow,.side-label,.side-playlists-head{letter-spacing:.7px}
+.featured{border-radius:16px;box-shadow:none;background:linear-gradient(110deg,#242426,#45454a 65%,#77777c)!important}
+.featured:after{background:linear-gradient(90deg,#202022 0%,#202022e8 40%,transparent 100%)}
+.feature-play{background:#f5f5f7!important;color:#1d1d1f!important;box-shadow:none!important}
+.see-all{color:var(--text)!important}
+.mix-grid{gap:20px}
+.mix-art{border-radius:9px;box-shadow:none}
+.mix-card>b{font-size:13px}
+.mix-card>span:last-child{font-size:11px}
+.round-tool{border-radius:9px}
+.sidebar{padding:14px 16px}
+.account-status{padding:14px 8px}
+.player-bar{border-top:1px solid var(--line)!important;background:var(--surface)!important;backdrop-filter:blur(24px)}
+.app-shell button{transition:background-color .16s ease,color .16s ease,border-color .16s ease,opacity .16s ease}
+.app-shell button:focus-visible{outline:2px solid var(--muted);outline-offset:2px}
+.app-shell.theme-dark .featured{background:linear-gradient(110deg,#262629,#444449 65%,#5a5a60)!important}
+.app-shell.theme-dark .featured:after{background:linear-gradient(90deg,#202022 0%,#202022e8 40%,transparent 100%)}
+.app-shell.theme-dark .feature-play{background:#f5f5f7!important;color:#1d1d1f!important}
+.app-shell.theme-dark .side-nav button.active{background:#3a3a3e!important;color:#f5f5f7!important}
+/* Apple-like centered lyrics: large current line, subdued surrounding lines */
+.now-lyrics-panel{
+  width:min(520px,94vw)!important;
+  padding:28px 34px!important;
+  background:rgba(25,25,27,.96)!important;
+  border-left:1px solid #ffffff12!important;
+}
+.lyrics-heading h3{font-size:20px!important;font-weight:650!important}
+.lyrics-track-label{margin:8px 0 24px!important;font-size:13px!important}
+.lyrics-content{
+  display:flex!important;flex-direction:column!important;
+  justify-content:center!important;
+  gap:8px!important;padding:28px 4px!important;
+  mask-image:linear-gradient(transparent 0%,#000 12%,#000 88%,transparent 100%);
+}
+.lyrics-content .lyrics-line{
+  margin:0!important;padding:5px 0!important;
+  color:#77777d!important;font-size:22px!important;
+  line-height:1.42!important;font-weight:650!important;
+  letter-spacing:-.35px!important;transition:color .25s ease,transform .25s ease,opacity .25s ease;
+}
+.lyrics-content .lyrics-line.active{
+  color:#fff!important;font-size:27px!important;
+  transform:scale(1.015);font-weight:750!important;
+}
+.lyrics-content .lyrics-line:not(.active){opacity:.62}
+.lyrics-message{color:#b4b4ba!important}
+@media(max-width:900px){
+  .content-scroll{padding:26px 24px 20px}
+  .app-shell{grid-template-columns:220px minmax(0,1fr)}
+}
+@media(max-width:680px){
+  .app-shell{grid-template-columns:1fr}
+  .sidebar{display:none}
+  .content-scroll{padding:22px 18px}
+  .toolbar{padding:0 16px}
+}
