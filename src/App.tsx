@@ -209,6 +209,16 @@ export default function App() {
   const visibleAlbumCards = useMemo(() => albumCards.filter(item=>(item.title+" "+item.artist).toLowerCase().includes(catalogFilter.trim().toLowerCase())),[albumCards,catalogFilter]);
   const artistCards = useMemo(() => { const map = new Map<string,{id:string;name:string;cover:string;count:number}>(); libraryTracks.forEach(t => { if(t.artistId) { const item=map.get(t.artistId); if(item) item.count+=1; else map.set(t.artistId,{id:t.artistId,name:t.artist.split(",")[0],cover:t.cover,count:1}); } }); return Array.from(map.values()).sort((a,b)=>a.name.localeCompare(b.name,"ru")); }, [libraryTracks]);
   const visibleArtistCards = useMemo(() => artistCards.filter(item=>item.name.toLowerCase().includes(catalogFilter.trim().toLowerCase())),[artistCards,catalogFilter]);
+  const entityArtistAlbums = useMemo(() => {
+    if (entity?.kind !== "artist") return [];
+    const albums = new Map<string,{id:string;title:string;cover:string;artist:string;count:number}>();
+    libraryTracks.filter(track => track.albumId && (track.artistId === entity.id || track.artist.toLowerCase().includes(entity.title.toLowerCase()))).forEach(track => {
+      const existing = albums.get(track.albumId!);
+      if (existing) existing.count += 1;
+      else albums.set(track.albumId!, {id:track.albumId!,title:track.album,cover:track.cover,artist:track.artist,count:1});
+    });
+    return Array.from(albums.values()).sort((left,right)=>left.title.localeCompare(right.title,"ru"));
+  }, [entity,libraryTracks]);
   const filtered = useMemo(() => tracks.filter(t => (t.title + t.artist + t.album).toLowerCase().includes(query.toLowerCase())), [query]);
   const sortedLibraryTracks = useMemo(() => libraryTracks.map((track,index)=>({track,index})).filter(({track}) => (track.title+" "+track.artist+" "+track.album).toLowerCase().includes(libraryFilter.trim().toLowerCase())).sort((a,b) => librarySort === "added" ? a.index-b.index : String(a.track[librarySort]).localeCompare(String(b.track[librarySort]),"ru")), [libraryTracks,libraryFilter,librarySort]);
   const favoriteTracks = useMemo(() => {
@@ -365,7 +375,7 @@ export default function App() {
           </div>
           {entity.kind === "artist" && <div className="entity-albums">
             <div className="section-title-row"><div><h2>Альбомы в этой подборке</h2><p>Переходи к альбому, чтобы слушать его отдельно</p></div></div>
-            <div className="entity-album-strip">{Array.from(new Map(entity.tracks.filter(track=>track.albumId).map(track=>[track.albumId,{id:track.albumId!,title:track.album,cover:track.cover}])).values()).map(album=><button className="entity-album-chip" key={album.id} onClick={()=>openEntity("album",album.id)}><span style={album.cover ? {backgroundImage:`url(${album.cover})`} : undefined}/><b>{album.title}</b><ChevronRight size={14}/></button>)}</div>
+            <div className="entity-discography-grid">{entityArtistAlbums.map(album=><button className="entity-discography-card" key={album.id} onClick={()=>openEntity("album",album.id)}><span className="entity-discography-art" style={album.cover ? {backgroundImage:`url(${album.cover})`} : undefined}><Play size={17} fill="currentColor"/></span><b>{album.title}</b><small>{album.count} {album.count === 1 ? "трек" : "треков"}</small></button>)}{!entityArtistAlbums.length && <div className="empty-state">Альбомы этого исполнителя появятся после загрузки медиатеки.</div>}</div>
           </div>}
           <div className="section-title-row entity-track-heading"><div><h2>{entity.kind === "artist" ? "Популярные и сохранённые треки" : "Композиции"}</h2><p>{entity.tracks.length ? "Выбери композицию или добавь её в очередь" : "В этой коллекции пока нет доступных композиций"}</p></div></div>
           <div className="songs-table"><div className="songs-head"><span>#</span><span>НАЗВАНИЕ</span><span>АЛЬБОМ</span><span><Clock3 size={14}/></span><span/></div>
