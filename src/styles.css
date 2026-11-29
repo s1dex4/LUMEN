@@ -273,3 +273,15 @@
 @media(max-width:900px){.now-playing-layout.with-queue{grid-template-columns:minmax(0,1fr) minmax(270px,.9fr);gap:18px}.now-playing-overlay{padding:18px}.now-playing-main{padding:5px}.now-queue{padding:16px 12px 10px}}
 @media(max-width:650px){.now-playing-top-actions{gap:8px}.now-playing-track-count{display:none}.now-top-toggle{padding:0 8px}.now-top-toggle span{display:none}.now-playing-layout.with-queue{grid-template-columns:1fr}.now-queue{display:none}.now-playing-art-wrap{width:min(40vh,76vw)}.now-playing-main{padding:0 4px}.now-playing-info{width:min(100%,420px)}.now-playing-shortcuts{gap:9px}.now-playing-shortcuts span{gap:3px}.queue-footer{font-size:7px}}
 @media(prefers-reduced-motion:reduce){.now-art-equalizer i{animation:none!important}.now-playing-art,.now-playing-actions button,.now-transport button{transition:none}}
+
+
+/* LUMEN 1.0 — richer library catalog controls */
+.catalog-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 22px}
+.catalog-toolbar .catalog-filter{flex:1;margin:0;max-width:520px}
+.catalog-sort-label{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:10px;white-space:nowrap}
+.catalog-sort-label select{height:36px;min-width:160px;padding:0 30px 0 11px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--text);font:inherit;font-size:10px;outline:none}
+.catalog-sort-label select:focus{border-color:var(--accent)}
+.catalog-total{padding:6px 10px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:9px;white-space:nowrap}
+.catalog-card{transition:transform .18s ease}
+.catalog-card:hover{transform:translateY(-3px)}
+@media(max-width:760px){.catalog-toolbar{align-items:stretch;flex-direction:column;gap:10px}.catalog-toolbar .catalog-filter{max-width:none}.catalog-sort-label{justify-content:space-between}.catalog-sort-label select{flex:1;max-width:65%}.catalog-total{display:none}}
