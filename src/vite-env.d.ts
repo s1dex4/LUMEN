@@ -10,5 +10,6 @@ interface Window {
     openTokenHelp: () => Promise<{ok:boolean}>;
     hasToken: () => Promise<boolean>;
     clearToken: () => Promise<{ok:boolean}>;
+    onMediaCommand: (callback: (command:"toggle"|"next"|"previous") => void) => () => void;
   }
 }
