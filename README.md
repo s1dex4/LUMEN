@@ -15,7 +15,8 @@ LUMEN is a Windows desktop music player built with Electron, React, TypeScript a
 ## Requirements
 
 - Windows 10 or later for the packaged desktop experience.
-- Node.js 22 or later and npm for development.
+- Node.js 24 or later and npm for development.
+- Electron 45 (managed through the project dependencies).
 - A valid Yandex Music token and an account with access to the requested audio.
 
 ## Development
