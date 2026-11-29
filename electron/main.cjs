@@ -158,7 +158,15 @@ function createWindow() {
   const trustedUrl = isDev ? "http://127.0.0.1:5173/" : pathToFileURL(appEntry).href;
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   mainWindow.webContents.on("will-navigate", (event, navigationUrl) => {
-    if (!navigationUrl.startsWith(trustedUrl)) event.preventDefault();
+    try {
+      const target = new URL(navigationUrl);
+      const trusted = new URL(trustedUrl);
+      if (target.protocol !== trusted.protocol || target.host !== trusted.host || target.pathname !== trusted.pathname) {
+        event.preventDefault();
+      }
+    } catch {
+      event.preventDefault();
+    }
   });
   if (isDev) mainWindow.loadURL(trustedUrl);
   else mainWindow.loadFile(appEntry);
