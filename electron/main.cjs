@@ -253,14 +253,26 @@ app.whenReady().then(() => {
         trackBatches.push(uniqueTrackIds.slice(index, index + 50));
       }
       const trackResults = [];
+      let failedBatches = 0;
       for (let index = 0; index < trackBatches.length; index += 4) {
-        const batchResults = await Promise.all(trackBatches.slice(index, index + 4).map((batch) =>
+        const batchResults = await Promise.allSettled(trackBatches.slice(index, index + 4).map((batch) =>
           yandexRequest(token, `/tracks?track-ids=${encodeURIComponent(batch.join(","))}`)
         ));
-        batchResults.forEach((response) => trackResults.push(...(response?.result || [])));
+        for (const batchResult of batchResults) {
+          if (batchResult.status === "fulfilled") {
+            trackResults.push(...(batchResult.value?.result || []));
+          } else {
+            if (batchResult.reason?.status === 401 || batchResult.reason?.status === 403) throw batchResult.reason;
+            failedBatches += 1;
+            console.warn("[LUMEN library] A liked-tracks batch could not be loaded:", batchResult.reason);
+          }
+        }
       }
       const tracks = trackResults.map(normalizeYandexTrack);
-      return { ok: true, account: { login: account.login || account.display_name || "Яндекс Музыка" }, playlists, tracks };
+      const warning = failedBatches
+        ? `Часть избранного не загрузилась: не удалось получить ${failedBatches} пакет(а) треков. Нажми «Обновить», чтобы попробовать снова.`
+        : "";
+      return { ok: true, account: { login: account.login || account.display_name || "Яндекс Музыка" }, playlists, tracks, warning };
     } catch (error) {
       console.error("[LUMEN library]", error);
       if (error.status === 401 || error.status === 403) {
