@@ -36,6 +36,37 @@ const readSavedSession = (): SavedSession | null => {
   } catch { return null; }
 };
 
+
+type SavedPreferences = {
+  active: string;
+  theme: "light" | "dark";
+  albumSort: "title" | "artist" | "count";
+  artistSort: "name" | "count";
+  playlistSort: "name" | "count";
+  librarySort: "added" | "title" | "artist" | "album";
+  showQueue: boolean;
+};
+const readSavedPreferences = (): SavedPreferences => {
+  const defaults: SavedPreferences = { active: "Слушать", theme: "light", albumSort: "title", artistSort: "name", playlistSort: "name", librarySort: "added", showQueue: true };
+  try {
+    const saved = JSON.parse(localStorage.getItem("lumen-preferences") || "null");
+    if (!saved || typeof saved !== "object") {
+      const legacyTheme = localStorage.getItem("lumen-theme");
+      return { ...defaults, theme: legacyTheme === "dark" ? "dark" : "light" };
+    }
+    const pages = ["Слушать", "Обзор", "Радио", "История", "Избранное", "Исполнители", "Альбомы", "Песни", "Плейлисты", "Настройки"];
+    return {
+      active: pages.includes(saved.active) ? saved.active : defaults.active,
+      theme: saved.theme === "dark" ? "dark" : "light",
+      albumSort: ["title", "artist", "count"].includes(saved.albumSort) ? saved.albumSort : defaults.albumSort,
+      artistSort: ["name", "count"].includes(saved.artistSort) ? saved.artistSort : defaults.artistSort,
+      playlistSort: ["name", "count"].includes(saved.playlistSort) ? saved.playlistSort : defaults.playlistSort,
+      librarySort: ["added", "title", "artist", "album"].includes(saved.librarySort) ? saved.librarySort : defaults.librarySort,
+      showQueue: typeof saved.showQueue === "boolean" ? saved.showQueue : defaults.showQueue
+    };
+  } catch { return defaults; }
+};
+
 const mixes = [
   { name: "Избранное", detail: "Треки, которые тебе нравятся", cover: "mix-love" },
   { name: "Ночной город", detail: "Электроника • 42 трека", cover: "mix-night" },
@@ -44,7 +75,8 @@ const mixes = [
 ];
 
 export default function App() {
-  const [active, setActive] = useState("Слушать");
+  const initialPreferences = useMemo(() => readSavedPreferences(), []);
+  const [active, setActive] = useState(() => initialPreferences.active);
   const [playing, setPlaying] = useState(false);
   const [playbackLoading, setPlaybackLoading] = useState(false);
   const [playbackError, setPlaybackError] = useState("");
@@ -67,7 +99,7 @@ export default function App() {
   const shuffleRef = useRef(false);
   const [current, setCurrent] = useState(initialQueue?.current || 0);
   const [showNowPlaying, setShowNowPlaying] = useState(false);
-  const [showQueue, setShowQueue] = useState(true);
+  const [showQueue, setShowQueue] = useState(() => initialPreferences.showQueue);
   const [draggedQueueIndex, setDraggedQueueIndex] = useState<number | null>(null);
   const [shuffle, setShuffle] = useState(() => initialSession?.shuffle ?? false);
   const [repeatMode, setRepeatMode] = useState<"off" | "all" | "one">(() => initialSession?.repeatMode ?? "off");
@@ -87,12 +119,12 @@ export default function App() {
   const [historyFilter, setHistoryFilter] = useState("");
   const [favoriteFilter, setFavoriteFilter] = useState("");
   const [catalogFilter, setCatalogFilter] = useState("");
-  const [albumSort, setAlbumSort] = useState<"title"|"artist"|"count">("title");
-  const [artistSort, setArtistSort] = useState<"name"|"count">("name");
+  const [albumSort, setAlbumSort] = useState<"title"|"artist"|"count">(() => initialPreferences.albumSort);
+  const [artistSort, setArtistSort] = useState<"name"|"count">(() => initialPreferences.artistSort);
   const [playlistFilter, setPlaylistFilter] = useState("");
-  const [playlistSort, setPlaylistSort] = useState<"name"|"count">("name");
-  const [librarySort, setLibrarySort] = useState<"added"|"title"|"artist"|"album">("added");
-  const [theme, setTheme] = useState<"light" | "dark">(() => { try { return (localStorage.getItem("lumen-theme") as "light" | "dark") || "light"; } catch { return "light"; } });
+  const [playlistSort, setPlaylistSort] = useState<"name"|"count">(() => initialPreferences.playlistSort);
+  const [librarySort, setLibrarySort] = useState<"added"|"title"|"artist"|"album">(() => initialPreferences.librarySort);
+  const [theme, setTheme] = useState<"light" | "dark">(() => initialPreferences.theme);
   const [liked, setLiked] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem("lumen-favorites") || "[]"); } catch { return []; } });
   const [libraryTracks, setLibraryTracks] = useState<Track[]>(demoTracks);
   const [tracks, setTracks] = useState<Track[]>(initialQueue?.tracks || demoTracks);
@@ -156,7 +188,12 @@ export default function App() {
       if (result && !result.ok) setMessage(result.error || "Токен нужно проверить.");
     }).catch(() => {});
   }, []);
-  useEffect(() => { try { localStorage.setItem("lumen-theme", theme); } catch {} }, [theme]);
+  useEffect(() => {
+    try {
+      localStorage.setItem("lumen-theme", theme);
+      localStorage.setItem("lumen-preferences", JSON.stringify({ version: 1, active, theme, albumSort, artistSort, playlistSort, librarySort, showQueue }));
+    } catch (error) { console.warn("[LUMEN preferences] Could not save preferences", error); }
+  }, [active, theme, albumSort, artistSort, playlistSort, librarySort, showQueue]);
   useEffect(() => { try { localStorage.setItem("lumen-history", JSON.stringify(recentTracks.slice(0, 50))); } catch {} }, [recentTracks]);
   useEffect(() => { try { localStorage.setItem("lumen-favorites", JSON.stringify(liked)); } catch {} }, [liked]);
   useEffect(() => {
