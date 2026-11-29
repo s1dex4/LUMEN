@@ -432,3 +432,8 @@
 .sleep-countdown{color:var(--accent);font-size:10px;font-weight:650;font-variant-numeric:tabular-nums}
 @media(max-width:900px){.player-mini-control{display:none}}
 @media(max-width:620px){.now-playback-options{gap:7px}.now-playback-options label{font-size:10px;padding:7px 8px}}
+
+/* LUMEN 1.0 — batch controls for the upcoming queue */
+.queue-heading-actions{flex-wrap:wrap;justify-content:flex-end;gap:6px}
+.queue-heading-actions button{display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
+@media(max-width:1100px){.queue-heading{align-items:flex-start;gap:10px;flex-wrap:wrap}.queue-heading-actions{justify-content:flex-start}}
