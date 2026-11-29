@@ -22,5 +22,7 @@ jobs:
           cache: npm
       - name: Install dependencies and reconcile lockfile
         run: npm install --no-audit --no-fund
+      - name: Type-check application
+        run: npm run typecheck
       - name: Build application
         run: npm run build
