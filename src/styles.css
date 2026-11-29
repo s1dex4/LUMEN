@@ -408,3 +408,16 @@
 .collection-select-check{display:grid;place-items:center}
 .collection-select-check.selected{background:var(--accent-soft);color:var(--accent)}
 @media(max-width:760px){.collection-selection-toolbar{gap:6px;padding:8px}.collection-selection-toolbar>button{font-size:10px;padding:7px 8px}}
+
+/* LUMEN 1.0 — personalized home music center */
+.home-section-heading>div>p{margin:6px 0 0;color:var(--muted);font-size:10px;line-height:1.5}
+.home-mix-actions{display:flex;align-items:center;gap:12px}
+.home-mix-actions .home-text-link{display:inline-flex;align-items:center;gap:5px}
+.home-mix-play{display:inline-flex;align-items:center;gap:7px;padding:9px 13px;border:1px solid var(--accent);border-radius:9px;background:var(--accent);color:#fff;font-size:10px;font-weight:700;box-shadow:0 5px 16px color-mix(in srgb,var(--accent) 22%,transparent);transition:transform .16s,filter .16s}
+.home-mix-play:hover:not(:disabled){transform:translateY(-1px);filter:brightness(1.06)}
+.home-mix-play:disabled,.home-mix-actions .home-text-link:disabled{opacity:.4;cursor:default}
+.home-smart-mix{padding:18px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(125deg,var(--surface) 0%,var(--surface-soft) 100%)}
+.home-smart-mix .home-section-heading{margin-bottom:16px}
+.home-featured-albums .home-playlist-art{background-size:cover;background-position:center}
+.home-featured-albums .home-playlist-card small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+@media(max-width:680px){.home-mix-actions{gap:7px;flex-wrap:wrap;justify-content:flex-end}.home-mix-play{padding:8px 10px;font-size:9px}.home-smart-mix{padding:13px}}
