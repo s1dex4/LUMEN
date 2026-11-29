@@ -360,9 +360,7 @@ app.whenReady().then(() => {
   createTray();
   registerMediaKeys();
   setupAutoUpdates();
-  app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
-  });
+  app.on("activate", () => showMainWindow());
 });
 app.on("before-quit", () => { isQuitting = true; });
 app.on("will-quit", () => {
