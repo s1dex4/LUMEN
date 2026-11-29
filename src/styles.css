@@ -1130,3 +1130,24 @@ kbd{font-size:9px;border:0;background:var(--line);border-radius:4px;padding:2px 
   .now-playing-main{padding:0!important}
   .now-transport{gap:20px!important}
 }
+
+
+/* Lyrics drawer for Now Playing */
+.now-lyrics-panel{
+  position:fixed!important;z-index:9!important;
+  top:58px!important;right:0!important;bottom:0!important;
+  width:min(430px,92vw)!important;
+  display:flex!important;flex-direction:column!important;
+  padding:22px 24px!important;
+  background:#242426f5!important;color:#f5f5f7!important;
+  border-left:1px solid #ffffff18!important;
+  box-shadow:-18px 0 55px #0005!important;
+  backdrop-filter:blur(24px)!important;
+}
+.lyrics-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.lyrics-heading h3{font-size:23px;letter-spacing:-.6px;margin:5px 0 0;color:#f5f5f7}
+.lyrics-heading button{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#ffffff12;color:#f5f5f7}
+.lyrics-track-label{margin:12px 0 18px;font-size:12px;color:#a1a1a6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lyrics-content{overflow:auto;min-height:0;flex:1;padding:8px 4px 24px 0;scrollbar-width:thin;scrollbar-color:#555 transparent}
+.lyrics-content p{margin:0 0 14px;font-size:17px;line-height:1.55;font-weight:550;color:#f0f0f2;white-space:pre-wrap}
+.lyrics-message{padding:24px 8px;color:#a1a1a6;font-size:14px;line-height:1.6}
