@@ -10,6 +10,7 @@ interface Window {
     openTokenHelp: () => Promise<{ok:boolean}>;
     hasToken: () => Promise<boolean>;
     clearToken: () => Promise<{ok:boolean}>;
+    updateTrayState: (state:{title:string;artist:string;playing:boolean}) => void;
     onMediaCommand: (callback: (command:"toggle"|"next"|"previous") => void) => () => void;
   }
 }
