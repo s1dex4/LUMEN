@@ -167,3 +167,16 @@
 .catalog-filter input::placeholder{color:var(--muted)}
 .catalog-filter button{display:grid;place-items:center;flex:0 0 22px;width:22px;height:22px;border:0;border-radius:50%;background:var(--surface-soft);color:var(--muted)}
 .catalog-filter button:hover{color:var(--text)}
+
+
+/* LUMEN — artist discography grid */
+.entity-discography-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(142px,1fr));gap:16px;margin-top:15px}
+.entity-discography-card{display:flex;flex-direction:column;align-items:flex-start;min-width:0;padding:0;background:transparent;color:var(--text);text-align:left}
+.entity-discography-art{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:1;border-radius:12px;margin-bottom:9px;overflow:hidden;background:linear-gradient(135deg,#b77d8d,#45445f) center/cover;box-shadow:0 7px 20px #00000012;color:#fff;transition:transform .2s}
+.entity-discography-art:before{content:"";position:absolute;inset:0;background:linear-gradient(145deg,#ffffff18,transparent 55%,#00000025)}
+.entity-discography-art svg{position:relative;z-index:1;opacity:0;transform:scale(.88);transition:.18s}
+.entity-discography-card:hover .entity-discography-art{transform:translateY(-3px)}
+.entity-discography-card:hover .entity-discography-art svg{opacity:1;transform:scale(1)}
+.entity-discography-card>b{max-width:100%;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.entity-discography-card>small{font-size:9px;color:var(--muted);margin-top:4px}
+@media(max-width:600px){.entity-discography-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
