@@ -207,7 +207,11 @@ export default function App() {
   const artistCards = useMemo(() => { const map = new Map<string,{id:string;name:string;cover:string}>(); libraryTracks.forEach(t => { if(t.artistId && !map.has(t.artistId)) map.set(t.artistId,{id:t.artistId,name:t.artist.split(",")[0],cover:t.cover}); }); return Array.from(map.values()); }, [libraryTracks]);
   const filtered = useMemo(() => tracks.filter(t => (t.title + t.artist + t.album).toLowerCase().includes(query.toLowerCase())), [query]);
   const sortedLibraryTracks = useMemo(() => libraryTracks.map((track,index)=>({track,index})).filter(({track}) => (track.title+" "+track.artist+" "+track.album).toLowerCase().includes(libraryFilter.trim().toLowerCase())).sort((a,b) => librarySort === "added" ? a.index-b.index : String(a.track[librarySort]).localeCompare(String(b.track[librarySort]),"ru")), [libraryTracks,libraryFilter,librarySort]);
-  const favoriteTracks = useMemo(() => libraryTracks.filter(track => liked.includes(trackKey(track))), [libraryTracks, liked]);
+  const favoriteTracks = useMemo(() => {
+    const knownTracks = new Map<string, Track>();
+    [...libraryTracks, ...recentTracks, ...tracks].forEach(track => knownTracks.set(trackKey(track), track));
+    return Array.from(knownTracks.values()).filter(track => liked.includes(trackKey(track)));
+  }, [libraryTracks, recentTracks, tracks, liked]);
   const activeTrack = tracks[current] || demoTracks[0];
   useEffect(() => { if (audioRef.current) audioRef.current.volume = volume / 100; }, [volume]);
   const toggleLike = (track: Track) => { const key = trackKey(track); setLiked(old => old.includes(key) ? old.filter(x => x !== key) : [...old, key]); };
