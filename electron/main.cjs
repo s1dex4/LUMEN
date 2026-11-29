@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, safeStorage, dialog, shell, globalShortcut } = require("electron");
+const { app, BrowserWindow, ipcMain, safeStorage, dialog, shell, globalShortcut, Tray, Menu, nativeImage } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
 const crypto = require("node:crypto");
@@ -7,6 +7,49 @@ const { autoUpdater } = require("electron-updater");
 const isDev = !app.isPackaged;
 const tokenPath = () => path.join(app.getPath("userData"), "auth.bin");
 let mainWindow;
+let tray;
+let isQuitting = false;
+let trayPlayerState = { title: "LUMEN", artist: "Музыка готова к воспроизведению", playing: false };
+
+function sendPlayerCommand(command) {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("player:media-command", command);
+}
+
+function showMainWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) createWindow();
+  if (mainWindow) {
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+  }
+}
+
+function updateTrayMenu() {
+  if (!tray) return;
+  const state = trayPlayerState;
+  const label = state.title.length > 42 ? state.title.slice(0, 39) + "…" : state.title;
+  tray.setToolTip(`LUMEN — ${state.title}${state.artist ? " · " + state.artist : ""}`);
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: "LUMEN", enabled: false },
+    { label: label, enabled: false },
+    { label: state.artist || "Музыка", enabled: false },
+    { type: "separator" },
+    { label: "Предыдущий трек", click: () => sendPlayerCommand("previous") },
+    { label: state.playing ? "Пауза" : "Продолжить", click: () => sendPlayerCommand("toggle") },
+    { label: "Следующий трек", click: () => sendPlayerCommand("next") },
+    { type: "separator" },
+    { label: "Открыть LUMEN", click: showMainWindow },
+    { label: "Выход", click: () => { isQuitting = true; app.quit(); } }
+  ]));
+}
+
+function createTray() {
+  if (tray) return;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" rx="9" fill="#171717"/><path d="M10 8v16h13v-3H13V8z" fill="#fff"/><circle cx="23" cy="23" r="2" fill="#fff"/></svg>`;
+  tray = new Tray(nativeImage.createFromDataURL("data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg)));
+  tray.on("click", showMainWindow);
+  updateTrayMenu();
+}
 
 async function yandexRequest(token, endpoint) {
   const response = await fetch(`https://api.music.yandex.net${endpoint}`, {
@@ -78,6 +121,12 @@ function createWindow() {
   });
   if (isDev) mainWindow.loadURL("http://127.0.0.1:5173");
   else mainWindow.loadFile(path.join(__dirname, "../dist/index.html"));
+  mainWindow.on("close", (event) => {
+    if (!isQuitting) {
+      event.preventDefault();
+      mainWindow.hide();
+    }
+  });
   mainWindow.on("closed", () => { mainWindow = null; });
 }
 
@@ -91,9 +140,7 @@ function registerMediaKeys() {
   for (const [accelerator, command] of bindings) {
     try {
       const registered = globalShortcut.register(accelerator, () => {
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.webContents.send("player:media-command", command);
-        }
+        sendPlayerCommand(command);
       });
       if (!registered) console.warn("[LUMEN media] Could not register", accelerator);
     } catch (error) {
@@ -140,6 +187,15 @@ function setupAutoUpdates() {
 }
 
 app.whenReady().then(() => {
+  ipcMain.on("player:update-tray-state", (_event, state) => {
+    if (!state || typeof state !== "object") return;
+    trayPlayerState = {
+      title: typeof state.title === "string" ? state.title.slice(0, 120) : "LUMEN",
+      artist: typeof state.artist === "string" ? state.artist.slice(0, 120) : "",
+      playing: state.playing === true
+    };
+    updateTrayMenu();
+  });
   ipcMain.handle("auth:save-token", async (_event, token) => {
     if (typeof token !== "string" || token.trim().length < 10) {
       return { ok: false, error: "Проверь токен: значение выглядит слишком коротким." };
@@ -301,15 +357,17 @@ app.whenReady().then(() => {
   });
 
   createWindow();
+  createTray();
   registerMediaKeys();
   setupAutoUpdates();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 });
+app.on("before-quit", () => { isQuitting = true; });
 app.on("will-quit", () => {
   globalShortcut.unregisterAll();
 });
 app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") app.quit();
+  // LUMEN remains available from the system tray until the user chooses Exit.
 });
