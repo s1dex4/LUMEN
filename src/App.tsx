@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Apple, Search, House, Compass, Library, ListMusic, Heart, Clock3, Settings, Play, Pause, SkipBack, SkipForward, Volume2, MoreHorizontal, Plus, ChevronRight, Radio, Sparkles, Disc3, Music2, X, ShieldCheck, Headphones, Sun, Moon, Shuffle, Repeat, Repeat1, Airplay, SlidersHorizontal, Minimize2, ChevronUp, ChevronDown, XCircle, ArrowLeft, ArrowRight, Bell, AppWindow, Timer, Gauge, Upload, Download, Pencil, Copy, Check, PanelLeftClose, PanelLeftOpen, RadioTower } from "lucide-react";
+import { Apple, Search, House, Compass, Library, ListMusic, Heart, Clock3, Settings, BookOpen, Play, Pause, SkipBack, SkipForward, Volume2, MoreHorizontal, Plus, ChevronRight, Radio, Sparkles, Disc3, Music2, X, ShieldCheck, Headphones, Sun, Moon, Shuffle, Repeat, Repeat1, Airplay, SlidersHorizontal, Minimize2, ChevronUp, ChevronDown, XCircle, ArrowLeft, ArrowRight, Bell, AppWindow, Timer, Gauge, Upload, Download, Pencil, Copy, Check, PanelLeftClose, PanelLeftOpen, RadioTower } from "lucide-react";
 
 type Track = { id?: string; title: string; artist: string; album: string; albumId?: string; artistId?: string; time: string; cover: string; durationMs?: number };
 type LocalPlaylist = { id:string; title:string; tracks:Track[]; createdAt:number };
@@ -162,6 +162,10 @@ export default function App() {
   const [current, setCurrent] = useState(initialQueue?.current || 0);
   const [showNowPlaying, setShowNowPlaying] = useState(false);
   const [showQueue, setShowQueue] = useState(() => initialPreferences.showQueue);
+  const [showLyrics, setShowLyrics] = useState(false);
+  const [lyricsText, setLyricsText] = useState("");
+  const [lyricsLoading, setLyricsLoading] = useState(false);
+  const [lyricsError, setLyricsError] = useState("");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem("lumen-sidebar-collapsed") === "true");
   const [myWaveLoading, setMyWaveLoading] = useState(false);
   const [myWaveSettings, setMyWaveSettings] = useState({ moodEnergy: "all", diversity: "default", language: "any" });
@@ -780,6 +784,29 @@ export default function App() {
     });
     return () => unsubscribe?.();
   }, [togglePlayback, playAdjacent]);
+
+  useEffect(() => {
+    if (!showLyrics) return;
+    let cancelled = false;
+    setLyricsLoading(true);
+    setLyricsError("");
+    setLyricsText("");
+    if (!activeTrack.id || !window.lumen?.getLyrics) {
+      setLyricsLoading(false);
+      setLyricsError("Текст доступен только для треков из подключённого каталога Яндекс Музыки.");
+      return;
+    }
+    window.lumen.getLyrics(activeTrack.id).then(result => {
+      if (cancelled) return;
+      if (result.ok && result.lyrics) setLyricsText(result.lyrics);
+      else setLyricsError(result.error || "Текст песни недоступен.");
+    }).catch(() => {
+      if (!cancelled) setLyricsError("Не удалось загрузить текст песни.");
+    }).finally(() => {
+      if (!cancelled) setLyricsLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [showLyrics, activeTrack.id]);
   useEffect(() => {
     const audio = audioRef.current;
     if (audio) audio.volume = volume / 100;
@@ -1069,7 +1096,7 @@ export default function App() {
       <div className="now-playing-backdrop" style={activeTrack.cover.startsWith("http") ? {backgroundImage:`url(${activeTrack.cover})`} : undefined}/>
       <div className="now-playing-top">
         <div className="now-playing-brand-lockup"><span className="now-playing-brand-mark"><Apple size={15} fill="currentColor"/></span><span className="now-playing-brand">LUMEN <i>NOW PLAYING</i></span></div>
-        <div className="now-playing-top-actions"><span className="now-playing-track-count">{tracks.length ? String(current+1).padStart(2,"0") + " / " + String(tracks.length).padStart(2,"0") : "ПУСТАЯ ОЧЕРЕДЬ"}</span><button className={showQueue ? "now-top-toggle active" : "now-top-toggle"} onClick={() => setShowQueue(v=>!v)} title={showQueue ? "Скрыть очередь" : "Показать очередь"}><ListMusic size={17}/><span>Очередь</span></button><button className="close-button" onClick={() => { window.lumen?.openMiniPlayer(); setShowNowPlaying(false); }} title="Открыть мини-плеер"><Minimize2 size={17}/></button></div>
+        <div className="now-playing-top-actions"><span className="now-playing-track-count">{tracks.length ? String(current+1).padStart(2,"0") + " / " + String(tracks.length).padStart(2,"0") : "ПУСТАЯ ОЧЕРЕДЬ"}</span><button className={showLyrics ? "now-top-toggle active" : "now-top-toggle"} onClick={() => { setShowLyrics(v=>!v); setShowQueue(false); }} title={showLyrics ? "Скрыть текст" : "Открыть текст песни"}><BookOpen size={16}/><span>Текст</span></button><button className={showQueue ? "now-top-toggle active" : "now-top-toggle"} onClick={() => { setShowQueue(v=>!v); setShowLyrics(false); }} title={showQueue ? "Скрыть очередь" : "Показать очередь"}><ListMusic size={17}/><span>Очередь</span></button><button className="close-button" onClick={() => { window.lumen?.openMiniPlayer(); setShowNowPlaying(false); }} title="Открыть мини-плеер"><Minimize2 size={17}/></button></div>
       </div>
       <div className={`now-playing-layout ${showQueue ? "with-queue" : ""}`}>
         <section className="now-playing-main">
@@ -1089,6 +1116,17 @@ export default function App() {
             </div>
           </div>
         </section>
+
+        {showLyrics && <aside className="now-lyrics-panel">
+          <div className="lyrics-heading"><div><div className="eyebrow">NOW PLAYING</div><h3>Текст песни</h3></div><button onClick={() => setShowLyrics(false)} title="Закрыть текст"><X size={17}/></button></div>
+          <div className="lyrics-track-label">{activeTrack.title} · {activeTrack.artist}</div>
+          <div className="lyrics-content">
+            {lyricsLoading ? <div className="lyrics-message">Загружаем текст…</div> : lyricsError ? <div className="lyrics-message">{lyricsError}</div> : lyricsText.split(/\\r?\\n/).map((line,index) => {
+              const clean = line.replace(/^\\[\\d{2}:\\d{2}(?:\\.\\d{1,3})?\\]\\s*/, "").trim();
+              return clean ? <p key={index}>{clean}</p> : null;
+            })}
+          </div>
+        </aside>}
                 {showQueue && <aside className="now-queue"><div className="queue-heading"><div><div className="eyebrow">UP NEXT</div><h3>Далее</h3></div><div className="queue-heading-actions"><span>{tracks.length} треков</span><button onClick={shuffleUpcoming} disabled={tracks.length-current<3} title="Перемешать следующие треки"><Shuffle size={12}/> Микс</button><button onClick={reverseUpcoming} disabled={tracks.length-current<3} title="Обратить порядок следующих треков">Обратить</button><button onClick={removeDuplicateUpcoming} disabled={tracks.length-current<2} title="Удалить повторяющиеся следующие треки">Без повторов</button><button onClick={clearUpcoming} disabled={tracks.length<=current+1} title="Убрать все треки после текущего">Очистить далее</button><button onClick={saveQueueAsPlaylist} disabled={!tracks.length} title="Сохранить очередь как плейлист">Сохранить</button><button onClick={clearQueue} disabled={!tracks.length} title="Очистить очередь">Очистить</button></div></div><div className="queue-list">{tracks.map((track,index)=><div key={`${track.id || track.title}-${index}`} className={`queue-row-wrap ${draggedQueueIndex === index ? "queue-row-dragging" : ""}`} draggable={index > current} onDragStart={() => setDraggedQueueIndex(index)} onDragOver={event => { if (draggedQueueIndex !== null && index > current) event.preventDefault(); }} onDrop={event => { event.preventDefault(); if (draggedQueueIndex !== null) moveQueueTrack(draggedQueueIndex,index); setDraggedQueueIndex(null); }} onDragEnd={() => setDraggedQueueIndex(null)}><button className={`queue-row ${index===current ? "selected" : ""}`} onClick={()=>playTrack(index,track,tracks)}><span className="queue-number">{index===current && playing ? "♫" : String(index+1).padStart(2,"0")}</span><span className="queue-art" style={track.cover.startsWith("http") ? {backgroundImage:`url(${track.cover})`} : undefined}>{track.cover.startsWith("http") ? null : <Music2 size={14}/>}</span><span className="queue-meta"><b>{track.title}</b><small>{index===current ? "Сейчас играет" : track.artist}</small></span><small className="queue-time">{track.time}</small></button>{index>current && <div className="queue-row-tools"><button disabled={index===current+1} title="Играть следующим" onClick={()=>moveQueueTrack(index,current+1)}><SkipForward size={14}/></button><button disabled={index===current+1} title="Переместить выше" onClick={()=>moveQueueTrack(index,index-1)}><ChevronUp size={14}/></button><button disabled={index===tracks.length-1} title="Переместить ниже" onClick={()=>moveQueueTrack(index,index+1)}><ChevronDown size={14}/></button><button title="Убрать из очереди" onClick={()=>removeQueueTrack(index)}><XCircle size={14}/></button></div>}</div>)}{!tracks.length && <div className="empty-state">Очередь пока пуста</div>}</div><div className="queue-footer"><span>ПЕРЕТАСКИВАЙ ТРЕКИ, ЧТОБЫ МЕНЯТЬ ПОРЯДОК</span><span>{repeatMode === "off" ? "ПОВТОР ВЫКЛЮЧЕН" : repeatMode === "all" ? "ПОВТОР ОЧЕРЕДИ" : "ПОВТОР ТРЕКА"}</span></div></aside>}
       </div>
     </div>}
