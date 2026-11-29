@@ -40,7 +40,7 @@ export default function App() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const playRequestRef = useRef(0);
-  const initialQueue = useRef(readSavedQueue()).current;
+  const initialQueue = useMemo(() => readSavedQueue(), []);
   const queueRef = useRef<Track[]>(initialQueue?.tracks || demoTracks);
   const currentRef = useRef(initialQueue?.current || 0);
   const repeatRef = useRef(false);
