@@ -45,8 +45,8 @@ function updateTrayMenu() {
 
 function createTray() {
   if (tray) return;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" rx="9" fill="#171717"/><path d="M10 8v16h13v-3H13V8z" fill="#fff"/><circle cx="23" cy="23" r="2" fill="#fff"/></svg>`;
-  tray = new Tray(nativeImage.createFromDataURL("data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg)));
+  const iconPng = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAkklEQVR4nO2XYQrAIAiFX7I71P1Pl6fYfozBtqwgSgfz/cvA95WBCRgrtDZjjPssI2YWvcTgTOMeCGmaS/mptakBQVJQE6IogbYC0D99zvmxTilNAzC/AQdwAAdwAAdwgG1V4nsHbXXPoXY8ohqEeQn+AdB9A4D+pxQ4Z4TvlKA2Oq3S5UdSUMu8ANCAeOc3n44PApE0C7AGN2oAAAAASUVORK5CYII=";
+  tray = new Tray(nativeImage.createFromDataURL(iconPng));
   tray.on("click", showMainWindow);
   updateTrayMenu();
 }
