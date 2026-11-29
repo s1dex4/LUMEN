@@ -39,7 +39,7 @@ const readSavedQueue = (): { tracks: Track[]; current: number } | null => {
   try {
     const saved = JSON.parse(localStorage.getItem("lumen-queue") || "null");
     if (!Array.isArray(saved?.tracks)) return null;
-    const tracks = saved.tracks.filter((track: Track) => track && typeof track.id === "string" && track.id.length > 0);
+    const tracks = saved.tracks.map(sanitizeTrack).filter((track: Track | null): track is Track => track !== null && Boolean(track.id)).slice(0, 500);
     if (!tracks.length) return null;
     const current = Number.isInteger(saved.current) ? Math.max(0, Math.min(saved.current, tracks.length - 1)) : 0;
     return { tracks, current };
@@ -50,7 +50,7 @@ const readSavedSession = (): SavedSession | null => {
   try {
     const saved = JSON.parse(localStorage.getItem("lumen-session") || "null");
     if (!Array.isArray(saved?.queue)) return null;
-    const queue = saved.queue.filter((track: Track) => track && typeof track.id === "string" && track.id.length > 0).slice(0, 500);
+    const queue = saved.queue.map(sanitizeTrack).filter((track: Track | null): track is Track => track !== null && Boolean(track.id)).slice(0, 500);
     if (!queue.length) return null;
     const current = Number.isInteger(saved.current) ? Math.max(0, Math.min(saved.current, queue.length - 1)) : 0;
     const volume = Number.isFinite(saved.volume) ? Math.max(0, Math.min(100, saved.volume)) : 68;
