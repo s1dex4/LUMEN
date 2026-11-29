@@ -32,41 +32,7 @@ jobs:
           if ($env:GITHUB_REF_NAME -ne $expectedTag) {
             throw "Tag $env:GITHUB_REF_NAME does not match package version $version."
           }
-          if ($version -notmatch '^\d+\.\d+\.\d+
-        run: npm run dist:publish
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Ensure release exists and upload installer and update metadata
-        shell: pwsh
-        run: |
-          $version = node -p "require('./package.json').version"
-          $tag = "v$version"
-          gh release view $tag --repo $env:GITHUB_REPOSITORY 2>$null
-          if ($LASTEXITCODE -ne 0) {
-            gh release create $tag --title "LUMEN $version" --notes "LUMEN $version for Windows." --repo $env:GITHUB_REPOSITORY
-            if ($LASTEXITCODE -ne 0) {
-              throw "Could not create GitHub release $tag"
-            }
-          }
-          $files = Get-ChildItem -Path release -File | Where-Object {
-            $_.Name -match '\.exe(\.blockmap)?$' -or $_.Name -eq 'latest.yml'
-          }
-          if (-not ($files | Where-Object { $_.Name -match '\.exe$' })) {
-            throw "Windows installer was not generated."
-          }
-          if (-not ($files | Where-Object { $_.Name -eq 'latest.yml' })) {
-            throw "Auto-update metadata latest.yml was not generated."
-          }
-          foreach ($file in $files) {
-            gh release upload $tag $file.FullName --repo $env:GITHUB_REPOSITORY --clobber
-            if ($LASTEXITCODE -ne 0) {
-              throw "Failed to upload $($file.Name) to release $tag"
-            }
-          }
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-) {
+          if ($version -notmatch '^\d+\.\d+\.\d+$') {
             throw "Package version must use stable semantic versioning."
           }
 
