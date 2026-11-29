@@ -427,6 +427,66 @@ app.whenReady().then(() => {
       return { ok: false, error: "Не удалось выполнить поиск. Попробуй ещё раз." };
     }
   });
+  ipcMain.handle("radio:get-my-wave", async (event, queueTrackId) => {
+    if (!isTrustedRenderer(event)) throw new Error("Untrusted IPC sender.");
+    if (!fs.existsSync(tokenPath())) return { ok: false, error: "Сначала подключи Яндекс Музыку." };
+    try {
+      const token = safeStorage.decryptString(fs.readFileSync(tokenPath()));
+      const params = new URLSearchParams({ settings2: "true" });
+      if (queueTrackId && /^\\d+$/.test(String(queueTrackId))) params.set("queue", String(queueTrackId));
+      const response = await yandexRequest(token, `/rotor/station/user:onyourwave/tracks?${params.toString()}`);
+      const result = response?.result || {};
+      const tracks = (result.sequence || []).map(item => normalizeYandexTrack(item.track || item)).filter(track => track.id);
+      return { ok: true, tracks, batchId: String(result.batchId || "") };
+    } catch (error) {
+      console.error("[LUMEN My Wave]", error);
+      if (error.status === 401 || error.status === 403) return { ok: false, error: "Яндекс отклонил запрос. Переподключи аккаунт." };
+      return { ok: false, error: "Не удалось получить Мою волну. Попробуй ещё раз." };
+    }
+  });
+  ipcMain.handle("radio:feedback", async (event, feedback) => {
+    if (!isTrustedRenderer(event)) throw new Error("Untrusted IPC sender.");
+    if (!fs.existsSync(tokenPath())) return { ok: false };
+    const allowed = ["radioStarted", "trackStarted", "trackFinished", "skip"];
+    if (!feedback || !allowed.includes(feedback.event)) return { ok: false };
+    try {
+      const token = safeStorage.decryptString(fs.readFileSync(tokenPath()));
+      const batch = typeof feedback.batchId === "string" ? feedback.batchId : "";
+      const url = "https://api.music.yandex.net/rotor/station/user:onyourwave/feedback" + (batch ? "?batch-id=" + encodeURIComponent(batch) : "");
+      const body = { event: feedback.event, timestamp: new Date().toISOString() };
+      if (typeof feedback.trackId === "string" && /^\\d+$/.test(feedback.trackId)) body.trackId = feedback.trackId;
+      if (Number.isFinite(feedback.totalPlayedSeconds)) body.totalPlayedSeconds = Math.max(0, feedback.totalPlayedSeconds);
+      const response = await fetch(url, { method: "POST", headers: { Authorization: `OAuth ${token}`, Accept: "application/json", "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(12000) });
+      return { ok: response.ok };
+    } catch (error) {
+      console.warn("[LUMEN radio feedback]", error);
+      return { ok: false };
+    }
+  });
+  ipcMain.handle("radio:set-my-wave-settings", async (event, settings) => {
+    if (!isTrustedRenderer(event)) throw new Error("Untrusted IPC sender.");
+    if (!fs.existsSync(tokenPath())) return { ok: false, error: "Сначала подключи Яндекс Музыку." };
+    const allowed = { moodEnergy: ["all", "fun", "active", "calm", "sad"], diversity: ["default", "favorite", "popular", "discover"], language: ["any", "russian", "not-russian"] };
+    const safe = {
+      moodEnergy: allowed.moodEnergy.includes(settings?.moodEnergy) ? settings.moodEnergy : "all",
+      diversity: allowed.diversity.includes(settings?.diversity) ? settings.diversity : "default",
+      language: allowed.language.includes(settings?.language) ? settings.language : "any"
+    };
+    try {
+      const token = safeStorage.decryptString(fs.readFileSync(tokenPath()));
+      const response = await fetch("https://api.music.yandex.net/rotor/station/user:onyourwave/settings2", {
+        method: "POST",
+        headers: { Authorization: `OAuth ${token}`, Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ moodEnergy: safe.moodEnergy, diversity: safe.diversity, language: safe.language, type: "rotor" }),
+        signal: AbortSignal.timeout(15000)
+      });
+      if (!response.ok) throw new Error(`Yandex radio settings HTTP ${response.status}`);
+      return { ok: true };
+    } catch (error) {
+      console.error("[LUMEN My Wave settings]", error);
+      return { ok: false, error: "Яндекс не принял настройки волны. Попробуй ещё раз." };
+    }
+  });
   ipcMain.handle("player:get-stream-url", async (event, trackId) => {
     if (!isTrustedRenderer(event)) throw new Error("Untrusted IPC sender.");
     if (!fs.existsSync(tokenPath())) return { ok: false, error: "Сначала подключи Яндекс Музыку." };
